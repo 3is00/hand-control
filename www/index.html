@@ -1,251 +1,1231 @@
-<!DOCTYPE html>
-<html lang='ar' dir='rtl'>
-<head>
-<meta charset='UTF-8'>
-<meta name='viewport' content='width=device-width,initial-scale=1,viewport-fit=cover'>
-<title>تحكم بالإيد</title>
-<style>
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;background:#071a33;color:#f0fdff;font-family:'Segoe UI',Tahoma,system-ui,sans-serif;overflow:hidden}
-body{display:flex;flex-direction:column;gap:10px;padding:calc(env(safe-area-inset-top,0px) + 8px) 12px calc(env(safe-area-inset-bottom,0px) + 8px)}
-header{display:flex;justify-content:space-between;align-items:center}
-h1{margin:0;font-size:20px}
-#g{padding:6px 12px;border-radius:99px;background:rgba(255,255,255,.14);font-size:14px;min-width:90px;text-align:center}
-button{font:inherit;color:#06202b;border:0;border-radius:16px;padding:13px 16px;font-weight:800;background:linear-gradient(135deg,#7df5ff,#b6ffe6)}
-button.off{color:#f0fdff;background:rgba(255,255,255,.14)}
-.tabs{display:flex;gap:8px}.tabs button{flex:1;padding:11px 8px;font-size:14px}
-.pg{display:none;flex:1;min-height:0;flex-direction:column;gap:10px}.pg.on{display:flex}
-.box{padding:14px;border-radius:20px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);display:grid;gap:10px;font-size:15px}
-.row{display:flex;justify-content:space-between;gap:10px}
-label{font-size:13px;color:#9fc3d6;display:grid;gap:4px}
-input[type=range]{width:100%}
-.help{font-size:13px;color:#9fc3d6;line-height:1.9}
-#list{flex:1;min-height:0;overflow-y:auto;display:grid;gap:10px;align-content:start;padding:2px;scrollbar-width:none}
-#list::-webkit-scrollbar{display:none}
-.card{padding:18px;border-radius:20px;background:linear-gradient(145deg,rgba(255,255,255,.17),rgba(255,255,255,.05));border:1px solid rgba(255,255,255,.2);font-size:16px;display:flex;gap:12px;align-items:center}
-.card.hov{border-color:#7df5ff;background:rgba(125,245,255,.22)}
-.card em{font-style:normal;font-size:28px}
-#dbar{display:flex;gap:10px;align-items:end}
-#dbar label{flex:1}
-#cam{display:none;position:fixed;left:10px;bottom:calc(env(safe-area-inset-bottom,0px) + 84px);width:120px;height:90px;border-radius:14px;overflow:hidden;border:1px solid rgba(255,255,255,.35);z-index:30;background:#000}
-#cam.on{display:block}#cam.hide{display:none}
-#cam video,#cam canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
-#cur{position:fixed;left:0;top:0;width:36px;height:36px;margin:-18px 0 0 -18px;border-radius:50%;border:3px solid #7df5ff;background:rgba(125,245,255,.25);z-index:40;pointer-events:none;display:none}
-#cur.fist{background:rgba(255,120,120,.6);border-color:#ff7a7a}
-#detail{position:fixed;inset:0;z-index:20;display:none;place-content:center;justify-items:center;gap:12px;background:rgba(5,11,31,.96);text-align:center}
-#detail.on{display:grid}
-#detail b{font-size:72px}#detail span{font-size:22px}#detail small{color:#9fc3d6;font-size:14px}
-#lock{position:fixed;inset:0;z-index:60;display:none;place-content:center;justify-items:center;gap:12px;background:#000;text-align:center}
-#lock.on{display:grid}#lock b{font-size:72px}#lock span{font-size:22px}#lock small{color:#9fc3d6;font-size:14px}
-#msg{position:fixed;top:calc(env(safe-area-inset-top,0px) + 60px);left:50%;transform:translateX(-50%);z-index:50;background:rgba(14,34,60,.97);border:1px solid rgba(255,255,255,.3);border-radius:16px;padding:10px 16px;font-size:14px;max-width:92vw;text-align:center;display:none}
-</style>
-</head>
-<body>
-<header><h1>✋ تحكم بالإيد</h1><div id='g'>—</div></header>
-<div class='tabs'><button>🌍 الموبايل كله</button><button class='off'>🧪 تجربة جوه التطبيق</button></div>
+name: Build APK
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Install npm packages
+        run: npm install
+      - name: Add Android platform
+        run: '[ -d android ] || npx cap add android'
+      - name: Write app and native files
+        run: |
+          set -e
+          mkdir -p www android/app/src/main/java/com/myself/handcontrol android/app/src/main/res/xml android/app/src/main/res/values android/app/src/main/assets
+          cat > www/index.html <<'HC_EOF_0'
+          <!DOCTYPE html>
+          <html lang='ar' dir='rtl'>
+          <head>
+          <meta charset='UTF-8'>
+          <meta name='viewport' content='width=device-width,initial-scale=1,viewport-fit=cover'>
+          <title>تحكم بالإيد</title>
+          <style>
+          *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+          html,body{margin:0;height:100%;background:#071a33;color:#f0fdff;font-family:'Segoe UI',Tahoma,system-ui,sans-serif;overflow:hidden}
+          body{display:flex;flex-direction:column;gap:10px;padding:calc(env(safe-area-inset-top,0px) + 8px) 12px calc(env(safe-area-inset-bottom,0px) + 8px)}
+          header{display:flex;justify-content:space-between;align-items:center}
+          h1{margin:0;font-size:20px}
+          #g{padding:6px 12px;border-radius:99px;background:rgba(255,255,255,.14);font-size:14px;min-width:90px;text-align:center}
+          button{font:inherit;color:#06202b;border:0;border-radius:16px;padding:13px 16px;font-weight:800;background:linear-gradient(135deg,#7df5ff,#b6ffe6)}
+          button.off{color:#f0fdff;background:rgba(255,255,255,.14)}
+          .tabs{display:flex;gap:6px}.tabs button{flex:1;padding:11px 4px;font-size:13px}
+          .pg{display:none;flex:1;min-height:0;flex-direction:column;gap:10px;overflow-y:auto;scrollbar-width:none}.pg.on{display:flex}
+          .box{padding:14px;border-radius:20px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);display:grid;gap:10px;font-size:15px}
+          .row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+          label{font-size:13px;color:#9fc3d6;display:grid;gap:4px}
+          input[type=range]{width:100%}
+          select{font:inherit;font-size:15px;color:#f0fdff;background:#12304f;border:1px solid rgba(255,255,255,.25);border-radius:12px;padding:9px;max-width:55%}
+          .help{font-size:13px;color:#9fc3d6;line-height:1.9}
+          .gr{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 14px;border-radius:16px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16)}
+          .gr b{font-size:30px}.gr span{font-size:13px;color:#9fc3d6;flex:1;padding:0 6px}
+          #list{flex:1;min-height:200px;overflow-y:auto;display:grid;gap:10px;align-content:start;padding:2px;scrollbar-width:none}
+          .card{padding:18px;border-radius:20px;background:linear-gradient(145deg,rgba(255,255,255,.17),rgba(255,255,255,.05));border:1px solid rgba(255,255,255,.2);font-size:16px;display:flex;gap:12px;align-items:center}
+          .card.hov{border-color:#7df5ff;background:rgba(125,245,255,.22)}
+          .card em{font-style:normal;font-size:28px}
+          #dbar{display:flex;gap:10px;align-items:end}
+          #dbar label{flex:1}
+          #cam{display:none;position:fixed;left:10px;bottom:calc(env(safe-area-inset-bottom,0px) + 84px);width:120px;height:90px;border-radius:14px;overflow:hidden;border:1px solid rgba(255,255,255,.35);z-index:30;background:#000}
+          #cam.on{display:block}#cam.hide{display:none}
+          #cam video,#cam canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+          #cur{position:fixed;left:0;top:0;width:36px;height:36px;margin:-18px 0 0 -18px;border-radius:50%;border:3px solid #7df5ff;background:rgba(125,245,255,.25);z-index:40;pointer-events:none;display:none}
+          #cur.fist{background:rgba(255,120,120,.6);border-color:#ff7a7a}
+          #detail{position:fixed;inset:0;z-index:20;display:none;place-content:center;justify-items:center;gap:12px;background:rgba(5,11,31,.96);text-align:center}
+          #detail.on{display:grid}
+          #detail b{font-size:72px}#detail span{font-size:22px}#detail small{color:#9fc3d6;font-size:14px}
+          #lock{position:fixed;inset:0;z-index:60;display:none;place-content:center;justify-items:center;gap:12px;background:#000;text-align:center}
+          #lock.on{display:grid}#lock b{font-size:72px}#lock span{font-size:22px}#lock small{color:#9fc3d6;font-size:14px}
+          #msg{position:fixed;top:calc(env(safe-area-inset-top,0px) + 60px);left:50%;transform:translateX(-50%);z-index:50;background:rgba(14,34,60,.97);border:1px solid rgba(255,255,255,.3);border-radius:16px;padding:10px 16px;font-size:14px;max-width:92vw;text-align:center;display:none}
+          </style>
+          </head>
+          <body>
+          <header><h1>✋ تحكم بالإيد</h1><div id='g'>—</div></header>
+          <div class='tabs'><button>🌍 الموبايل كله</button><button class='off'>⚙️ الحركات</button><button class='off'>🧪 تجربة</button></div>
 
-<div class='pg on' id='pgA'>
-  <div class='box'>
-    <div class='row'><span>خدمة إمكانية الوصول</span><b id='sA'>—</b></div>
-    <div class='row'><span>إذن الكاميرا</span><b id='sC'>—</b></div>
-    <div class='row'><span>التحكم</span><b id='sR'>—</b></div>
-  </div>
-  <button id='aA'>1) فعّل إمكانية الوصول</button>
-  <button id='aS'>2) ابدأ التحكم</button>
-  <label>الحساسية<input id='sensN' type='range' min='5' max='20' value='10'></label>
-  <div class='help'>بعد ما تبدأ، افتح أي تطبيق وخلّي وشك قدام الكاميرا الأمامية:<br>👎 سكرول داون · 👍 سكرول اب<br>🤏 ضغطة على العنصر المحدد (عند البوينتر)<br>🫶 إظهار/إخفاء البوينتر · 🤘 الهوم<br>✊ خطوة للخلف · 🙏 شاشة القفل<br>عشان توقف التحكم، ارجع للتطبيق واضغط «إيقاف التحكم».</div>
-</div>
+          <div class='pg on' id='pgA'>
+            <div class='box'>
+              <div class='row'><span>خدمة إمكانية الوصول</span><b id='sA'>—</b></div>
+              <div class='row'><span>إذن الكاميرا</span><b id='sC'>—</b></div>
+              <div class='row'><span>التحكم</span><b id='sR'>—</b></div>
+            </div>
+            <button id='aA'>1) فعّل إمكانية الوصول</button>
+            <button id='aS'>2) ابدأ التحكم</button>
+            <div class='row'><button id='aCam' class='off' style='flex:1'>📷 شاشة الكاميرا: إظهار/إخفاء</button><button id='aPtr' class='off' style='flex:1'>🎯 البوينتر: إظهار/إخفاء</button></div>
+            <label>الحساسية<input id='sensN' type='range' min='5' max='20' value='10'></label>
+            <div class='help'>بعد ما تبدأ هتظهر شاشة صغيرة فيها كاميراك والحركة اللي بتتعرف دلوقتي، فوق أي تطبيق. اسحبها بصباعك تحركها. الحركات واللي بتعمله من تبويب ⚙️ الحركات.<br>عشان توقف التحكم، ارجع للتطبيق واضغط «إيقاف التحكم».</div>
+          </div>
 
-<div class='pg' id='pgB'>
-  <div id='list'></div>
-  <div class='help'>👎 سكرول تحت · 👍 سكرول فوق · 🤏 ضغط · 🫶 بوينتر · 🤘 هوم · ✊ رجوع · 🙏 قفل</div>
-  <div id='dbar'><button id='dgo'>ابدأ الكاميرا</button><label>الحساسية<input id='dsens' type='range' min='1' max='10' value='5'></label><button id='dpv' class='off'>المعاينة</button></div>
-</div>
+          <div class='pg' id='pgM'>
+            <div class='help'>اختار لكل إيموجي إيد هيعمل إيه. بيتحفظ لوحده وبيشتغل في التجربة وفي الموبايل كله.</div>
+            <div id='map' style='display:grid;gap:8px'></div>
+            <button id='mReset' class='off'>رجّع الإعدادات الأصلية</button>
+          </div>
 
-<div id='cam'><video id='v' playsinline muted></video><canvas id='c'></canvas></div>
-<div id='cur'></div>
-<div id='detail'><b id='dE'></b><span id='dT'></span><small>✊ للرجوع</small></div>
-<div id='lock'><b>🔒</b><span>شاشة القفل (تجربة)</span><small>✊ أو دوس للرجوع</small></div>
-<div id='msg'></div>
+          <div class='pg' id='pgB'>
+            <div id='list'></div>
+            <div id='dbar'><button id='dgo'>ابدأ الكاميرا</button><label>الحساسية<input id='dsens' type='range' min='1' max='10' value='5'></label><button id='dpv' class='off'>المعاينة</button></div>
+          </div>
 
-<script type='module'>
-const $=id=>document.getElementById(id);
-const CAP=window.Capacitor,HC=CAP&&CAP.Plugins&&CAP.Plugins.HandControl;
-function msg(t){const m=$('msg');m.textContent=t;m.style.display='block';clearTimeout(msg.t);msg.t=setTimeout(()=>{m.style.display='none'},2600)}
+          <div id='cam'><video id='v' playsinline muted></video><canvas id='c'></canvas></div>
+          <div id='cur'></div>
+          <div id='detail'><b id='dE'></b><span id='dT'></span><small>اضغط للرجوع</small></div>
+          <div id='lock'><b>🔒</b><span>شاشة القفل (تجربة)</span><small>اضغط للرجوع</small></div>
+          <div id='msg'></div>
 
-/* ===== الموبايل كله (native) ===== */
-async function refresh(){
-  if(!HC){$('sA').textContent='—';$('sC').textContent='—';$('sR').textContent='بيشتغل جوه الـ APK بس';return}
-  try{
-    const s=await HC.status();
-    $('sA').textContent=s.accessibility?'✅ شغّالة':'❌ مقفولة';
-    $('sC').textContent=s.camera?'✅':'هيتطلب عند البدء';
-    $('sR').textContent=s.running?'✅ شغّال':'متوقف';
-    $('aS').textContent=s.running?'إيقاف التحكم':'2) ابدأ التحكم';
-    $('aS').classList.toggle('off',s.running);
-  }catch(e){}
-}
-$('aA').onclick=async()=>{
-  if(!HC){msg('بيشتغل جوه الـ APK بس');return}
-  try{await HC.openAccessibility();msg('دوّر على Hand Control في الخدمات المثبّتة وفعّلها')}catch(e){}
-};
-$('aS').onclick=async()=>{
-  if(!HC){msg('بيشتغل جوه الـ APK بس');return}
-  try{
-    const s=await HC.status();
-    if(s.running){await HC.stop();msg('اتوقّف')}
-    else{
-      if(!s.accessibility){msg('فعّل إمكانية الوصول الأول');return}
-      await HC.setSensitivity({value:+$('sensN').value/10});
-      await HC.start();
-      msg('شغّال. افتح أي تطبيق وجرّب');
-    }
-  }catch(e){
-    const t=String((e&&e.message)||e);
-    msg(t.includes('camera')?'محتاج إذن الكاميرا':t.includes('accessibility')?'فعّل إمكانية الوصول الأول':'مقدرتش أبدأ: '+t)
-  }
-  setTimeout(refresh,600);
-};
-$('sensN').oninput=()=>{if(HC)HC.setSensitivity({value:+$('sensN').value/10}).catch(()=>{})};
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
-setInterval(()=>{if($('pgA').classList.contains('on'))refresh()},2000);
+          <script type='module'>
+          const $=id=>document.getElementById(id);
+          const CAP=window.Capacitor;
+          let HC=null;
+          try{HC=CAP&&((CAP.Plugins&&CAP.Plugins.HandControl)||(CAP.registerPlugin?CAP.registerPlugin('HandControl'):null))}catch(e){HC=null}
+          function msg(t){const m=$('msg');m.textContent=t;m.style.display='block';clearTimeout(msg.t);msg.t=setTimeout(()=>{m.style.display='none'},2600)}
 
-/* ===== تجربة جوه التطبيق (MediaPipe على الويب) ===== */
-const WASM='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm';
-const MODEL='https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
-const E=['🍉','🚀','🎧','📚','🌵','🎮','🍕','🪁','🧩','🎨'];
-const list=$('list');
-function openD(d){$('dE').textContent=d.dataset.e;$('dT').textContent='كارت رقم '+d.dataset.n;$('detail').classList.add('on')}
-for(let i=1;i<=30;i++){const d=document.createElement('div');d.className='card';d.dataset.n=i;d.dataset.e=E[i%E.length];d.innerHTML=`<em>${E[i%E.length]}</em><span>كارت رقم ${i}</span>`;d.onclick=()=>openD(d);list.appendChild(d)}
-function back(){if($('lock').classList.contains('on')){$('lock').classList.remove('on');return true}if($('detail').classList.contains('on')){$('detail').classList.remove('on');return true}return false}
-$('detail').onclick=back;$('lock').onclick=back;
-let MP=null,hl=null,stream=null,running=false,lastT=-1,gcand='none',gs='none',gc=0,lastAct=0,cx=innerWidth/2,cy=innerHeight/2,hov=null,ptrOn=true,twoCand='none',twoC=0;
-const cur=$('cur'),cv=$('c'),g2=cv.getContext('2d');
-const SENS=()=>+$('dsens').value/5;
-/* الحركات: 👎 سكرول داون · 👍 سكرول اب · 🤏 ضغطة · 🫶 بوينتر · 🤘 هوم · ✊ رجوع · 🙏 لوك سكرين */
-const NAMES={down:'👎 سكرول لتحت',up:'👍 سكرول لفوق',pinch:'🤏 ضغطة',heart:'🫶 البوينتر',rock:'🤘 هوم',fist:'✊ رجوع',pray:'🙏 لوك سكرين',other:'🖐 حركة تانية'};
-const CON=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
-const D=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
-const ext=(l,t,m)=>D(l[t],l[0])>D(l[m],l[0])*1.35;
-const palm=l=>D(l[0],l[5])||1;
-function classify(l){
-  const P=palm(l);
-  const f=[ext(l,8,5),ext(l,12,9),ext(l,16,13),ext(l,20,17)];
-  const n=f.filter(Boolean).length;
-  const thumbOut=D(l[4],l[5])>P*0.6;
-  if(!thumbOut&&D(l[4],l[8])<P*0.28&&(f[1]||f[2]))return 'pinch';
-  if(n===0&&thumbOut){
-    if(l[4].y<l[3].y&&l[3].y<l[2].y&&l[4].y<l[5].y)return 'up';
-    if(l[4].y>l[3].y&&l[3].y>l[2].y&&l[4].y>l[5].y)return 'down';
-  }
-  if(n===0&&!thumbOut)return 'fist';
-  if(f[0]&&!f[1]&&!f[2]&&f[3])return 'rock';
-  return 'other';
-}
-/* حركات بإيدين: 🙏 كفين ملزوقين، 🫶 القلب (الإبهامين والسبابتين متلاصقين) */
-function classify2(a,b){
-  const P=(palm(a)+palm(b))/2,T=P*0.45;
-  const fa=[ext(a,8,5),ext(a,12,9),ext(a,16,13),ext(a,20,17)],fb=[ext(b,8,5),ext(b,12,9),ext(b,16,13),ext(b,20,17)];
-  if(fa.every(Boolean)&&fb.every(Boolean)&&D(a[8],b[8])<T&&D(a[12],b[12])<T&&D(a[16],b[16])<T&&D(a[20],b[20])<T)return 'pray';
-  if(D(a[4],b[4])<T&&D(a[8],b[8])<T&&D(a[0],b[0])>P*1.2)return 'heart';
-  return null;
-}
-function draw(ls){
-  g2.clearRect(0,0,cv.width,cv.height);if(!ls)return;
-  ls.forEach(l=>{
-    g2.strokeStyle='#7df5ff';g2.lineWidth=3;g2.beginPath();
-    CON.forEach(([a,b])=>{g2.moveTo(l[a].x*cv.width,l[a].y*cv.height);g2.lineTo(l[b].x*cv.width,l[b].y*cv.height)});
-    g2.stroke();g2.fillStyle='#fff';
-    l.forEach(p=>{g2.beginPath();g2.arc(p.x*cv.width,p.y*cv.height,3,0,6.3);g2.fill()});
-  });
-}
-function hover(){
-  const e=ptrOn?document.elementFromPoint(cx,cy):null;
-  const c=e&&e.closest?e.closest('.card'):null;
-  if(c!==hov){if(hov)hov.classList.remove('hov');hov=c;if(c)c.classList.add('hov')}
-}
-function setPtr(on){ptrOn=on;cur.style.display=(on&&running)?'block':'none';hover();msg(on?'🎯 البوينتر ظاهر':'البوينتر اتخفى')}
-function click(){
-  const e=document.elementFromPoint(cx,cy);
-  if(e&&e.tagName!=='BUTTON'&&e.tagName!=='INPUT'){e.click();msg('🤏 ضغط')}
-}
-function act(g){
-  if(g==='pinch')click();
-  else if(g==='fist'){if(!back())msg('✊ رجوع')}
-  else if(g==='rock'){back();list.scrollTo({top:0,behavior:'smooth'});msg('🏠 هوم')}
-  else if(g==='pray'){$('lock').classList.add('on')}
-  else if(g==='heart')setPtr(!ptrOn);
-}
-function handle(ls){
-  const l=ls[0];
-  let two=ls.length>1?classify2(ls[0],ls[1]):null;
-  const gest=two||classify(l);
-  if(gest===gcand)gc++;else{gcand=gest;gc=1}
-  const prev=gs;
-  if(gc>=3)gs=gest;
-  $('g').textContent=NAMES[gs]||'—';
-  const p=l[9],now=performance.now();
-  const nx=Math.min(1,Math.max(0,((1-p.x)-0.15)/0.7)),ny=Math.min(1,Math.max(0,(p.y-0.15)/0.7));
-  if(gs!=='pinch'||prev!=='pinch'){cx+=(nx*innerWidth-cx)*0.35;cy+=(ny*innerHeight-cy)*0.35}
-  cur.style.transform=`translate(${cx}px,${cy}px)`;
-  cur.classList.toggle('fist',gs==='pinch');
-  hover();
-  if(gs==='down')list.scrollTop+=innerHeight*0.02*SENS()*2;
-  if(gs==='up')list.scrollTop-=innerHeight*0.02*SENS()*2;
-  if(gs!==prev&&now-lastAct>700&&['pinch','fist','rock','pray','heart'].includes(gs)){lastAct=now;act(gs)}
-}
-function loop(){
-  if(!running)return;
-  const v=$('v');
-  if(v.readyState>=2&&v.currentTime!==lastT){
-    lastT=v.currentTime;
-    let res=null;try{res=hl.detectForVideo(v,performance.now())}catch(e){}
-    const ls=res&&res.landmarks&&res.landmarks.length?res.landmarks:null;
-    draw(ls);
-    if(ls)handle(ls);
-    else{gcand='none';gs='none';gc=0;$('g').textContent='مفيش إيد';cur.classList.remove('fist')}
-  }
-  requestAnimationFrame(loop);
-}
-async function startDemo(){
-  $('dgo').disabled=true;$('dgo').textContent='جاري التحميل...';
-  try{
-    if(!hl){
-      MP=await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');
-      const fs=await MP.FilesetResolver.forVisionTasks(WASM);
-      try{hl=await MP.HandLandmarker.createFromOptions(fs,{baseOptions:{modelAssetPath:MODEL,delegate:'GPU'},runningMode:'VIDEO',numHands:2})}
-      catch(e){hl=await MP.HandLandmarker.createFromOptions(fs,{baseOptions:{modelAssetPath:MODEL,delegate:'CPU'},runningMode:'VIDEO',numHands:2})}
-    }
-    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:640,height:480},audio:false});
-    const v=$('v');v.srcObject=stream;await v.play();
-    cv.width=v.videoWidth||640;cv.height=v.videoHeight||480;
-    $('cam').classList.add('on');
-    running=true;lastT=-1;cur.style.display=ptrOn?'block':'none';
-    $('dgo').textContent='إيقاف';$('dgo').classList.add('off');$('dgo').disabled=false;
-    requestAnimationFrame(loop);
-  }catch(e){
-    msg('مقدرتش أشغّل التجربة: '+((e&&e.message)||e));
-    $('dgo').disabled=false;$('dgo').textContent='ابدأ الكاميرا';
-  }
-}
-function stopDemo(){
-  running=false;if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;
-  $('cam').classList.remove('on');cur.style.display='none';
-  $('dgo').textContent='ابدأ الكاميرا';$('dgo').classList.remove('off');$('dgo').disabled=false;
-  $('g').textContent='—';back();
-}
-$('dgo').onclick=()=>running?stopDemo():startDemo();
-$('dpv').onclick=()=>$('cam').classList.toggle('hide');
+          /* ===== الحركات والأفعال ===== */
+          const GEST=[['down','👎','إبهام لتحت'],['up','👍','إبهام لفوق'],['pinch','🤏','قرصة'],['fist','✊','قبضة'],['rock','🤘','روك'],['pray','🙏','كفين ملزوقين'],['heart','🫶','قلب بالإيدين'],['point','☝️','سبابة'],['peace','✌️','علامة النصر'],['open','🖐','كف مفتوح'],['call','🤙','اتصال'],['ily','🤟','بحبك']];
+          const ACT=[['none','مفيش حاجة'],['scroll_down','سكرول لتحت'],['scroll_up','سكرول لفوق'],['tap','ضغطة عند البوينتر'],['back','رجوع'],['home','الهوم'],['lock','قفل الشاشة'],['pointer','إظهار/إخفاء البوينتر'],['recents','التطبيقات الأخيرة'],['notifications','الإشعارات'],['swipe_left','سحب شمال'],['swipe_right','سحب يمين'],['cam','إظهار/إخفاء شاشة الكاميرا']];
+          const DEF={down:'scroll_down',up:'scroll_up',pinch:'tap',fist:'back',rock:'home',pray:'lock',heart:'pointer',point:'none',peace:'none',open:'none',call:'none',ily:'none'};
+          let MAP;
+          try{MAP=Object.assign({},DEF,JSON.parse(localStorage.getItem('hc_map')||'{}'))}catch(e){MAP=Object.assign({},DEF)}
+          const actName=a=>(ACT.find(x=>x[0]===a)||[0,'—'])[1];
+          const emo=g=>(GEST.find(x=>x[0]===g)||[0,'🖐'])[1];
+          function pushMap(){
+            try{localStorage.setItem('hc_map',JSON.stringify(MAP))}catch(e){}
+            if(HC)HC.setMapping({map:JSON.stringify(MAP)}).catch(()=>{});
+          }
+          function buildMap(){
+            const box=$('map');box.innerHTML='';
+            GEST.forEach(([id,e,n])=>{
+              const r=document.createElement('div');r.className='gr';
+              r.innerHTML=`<b>${e}</b><span>${n}</span>`;
+              const s=document.createElement('select');
+              ACT.forEach(([a,t])=>{const o=document.createElement('option');o.value=a;o.textContent=t;if(MAP[id]===a)o.selected=true;s.appendChild(o)});
+              s.onchange=()=>{MAP[id]=s.value;pushMap();msg('اتحفظ')};
+              r.appendChild(s);box.appendChild(r);
+            });
+          }
+          $('mReset').onclick=()=>{MAP=Object.assign({},DEF);buildMap();pushMap();msg('رجعت للأصلي')};
+          buildMap();pushMap();
 
-/* ===== التبويبات ===== */
-const tabs=document.querySelectorAll('.tabs button');
-tabs.forEach((b,i)=>b.onclick=()=>{
-  tabs.forEach((x,k)=>x.classList.toggle('off',k!==i));
-  $('pgA').classList.toggle('on',i===0);$('pgB').classList.toggle('on',i===1);
-  if(i===0){stopDemo();refresh()}
-  else{if(HC)HC.stop().catch(()=>{});setTimeout(refresh,300)}
-});
-refresh();
-</script>
-</body>
-</html>
+          /* ===== الموبايل كله (native) ===== */
+          async function refresh(){
+            if(!HC){$('sA').textContent='—';$('sC').textContent='—';$('sR').textContent='بيشتغل جوه الـ APK بس';return}
+            try{
+              const s=await HC.status();
+              $('sA').textContent=s.accessibility?'✅ شغّالة':'❌ مقفولة';
+              $('sC').textContent=s.camera?'✅':'هيتطلب عند البدء';
+              $('sR').textContent=s.running?'✅ شغّال':'متوقف';
+              $('aS').textContent=s.running?'إيقاف التحكم':'2) ابدأ التحكم';
+              $('aS').classList.toggle('off',s.running);
+              $('aCam').dataset.v=s.overlay?'1':'0';$('aPtr').dataset.v=s.pointer?'1':'0';
+              $('aCam').textContent=s.overlay?'📷 شاشة الكاميرا: ظاهرة':'📷 شاشة الكاميرا: مخفية';
+              $('aPtr').textContent=s.pointer?'🎯 البوينتر: ظاهر':'🎯 البوينتر: مخفي';
+            }catch(e){$('sR').textContent='خطأ: '+((e&&e.message)||e)}
+          }
+          $('aA').onclick=async()=>{
+            if(!HC){msg('بيشتغل جوه الـ APK بس');return}
+            try{await HC.openAccessibility();msg('دوّر على Hand Control في الخدمات المثبّتة وفعّلها')}catch(e){}
+          };
+          $('aS').onclick=async()=>{
+            if(!HC){msg('بيشتغل جوه الـ APK بس');return}
+            try{
+              const s=await HC.status();
+              if(s.running){await HC.stop();msg('اتوقّف')}
+              else{
+                if(!s.accessibility){msg('فعّل إمكانية الوصول الأول');return}
+                await HC.setMapping({map:JSON.stringify(MAP)});
+                await HC.setSensitivity({value:+$('sensN').value/10});
+                await HC.start();
+                msg('شغّال. افتح أي تطبيق وجرّب');
+              }
+            }catch(e){
+              const t=String((e&&e.message)||e);
+              msg(t.includes('camera')?'محتاج إذن الكاميرا':t.includes('accessibility')?'فعّل إمكانية الوصول الأول':'مقدرتش أبدأ: '+t)
+            }
+            setTimeout(refresh,600);
+          };
+          $('aCam').onclick=async()=>{if(!HC)return;await HC.setOverlay({visible:$('aCam').dataset.v!=='1'}).catch(()=>{});refresh()};
+          $('aPtr').onclick=async()=>{if(!HC)return;await HC.setPointer({visible:$('aPtr').dataset.v!=='1'}).catch(()=>{});refresh()};
+          $('sensN').oninput=()=>{if(HC)HC.setSensitivity({value:+$('sensN').value/10}).catch(()=>{})};
+          document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
+          setInterval(()=>{if($('pgA').classList.contains('on'))refresh()},2000);
+
+          /* ===== تجربة جوه التطبيق (MediaPipe على الويب) ===== */
+          const WASM='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm';
+          const MODEL='https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
+          const E=['🍉','🚀','🎧','📚','🌵','🎮','🍕','🪁','🧩','🎨'];
+          const list=$('list');
+          function openD(d){$('dE').textContent=d.dataset.e;$('dT').textContent='كارت رقم '+d.dataset.n;$('detail').classList.add('on')}
+          for(let i=1;i<=30;i++){const d=document.createElement('div');d.className='card';d.dataset.n=i;d.dataset.e=E[i%E.length];d.innerHTML=`<em>${E[i%E.length]}</em><span>كارت رقم ${i}</span>`;d.onclick=()=>openD(d);list.appendChild(d)}
+          function back(){if($('lock').classList.contains('on')){$('lock').classList.remove('on');return true}if($('detail').classList.contains('on')){$('detail').classList.remove('on');return true}return false}
+          $('detail').onclick=back;$('lock').onclick=back;
+          let MP=null,hl=null,stream=null,running=false,lastT=-1,gcand='none',gs='none',gc=0,lastAct=0,lastScr=0,cx=innerWidth/2,cy=innerHeight/2,hov=null,ptrOn=true,camHide=false;
+          const cur=$('cur'),cv=$('c'),g2=cv.getContext('2d');
+          const SENS=()=>+$('dsens').value/5;
+          const CON=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+          const D=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+          const ext=(l,t,m)=>D(l[t],l[0])>D(l[m],l[0])*1.35;
+          const palm=l=>D(l[0],l[5])||1;
+          function classify(l){
+            const P=palm(l);
+            const f=[ext(l,8,5),ext(l,12,9),ext(l,16,13),ext(l,20,17)];
+            const n=f.filter(Boolean).length;
+            const thumbOut=D(l[4],l[5])>P*0.6;
+            if(!thumbOut&&D(l[4],l[8])<P*0.28&&(f[1]||f[2]))return 'pinch';
+            if(n===0&&thumbOut){
+              if(l[4].y<l[3].y&&l[3].y<l[2].y&&l[4].y<l[5].y)return 'up';
+              if(l[4].y>l[3].y&&l[3].y>l[2].y&&l[4].y>l[5].y)return 'down';
+            }
+            if(n===0&&!thumbOut)return 'fist';
+            if(f[0]&&!f[1]&&!f[2]&&f[3])return thumbOut?'ily':'rock';
+            if(f[0]&&!f[1]&&!f[2]&&!f[3]&&!thumbOut)return 'point';
+            if(f[0]&&f[1]&&!f[2]&&!f[3])return 'peace';
+            if(n===4)return 'open';
+            if(!f[0]&&!f[1]&&!f[2]&&f[3]&&thumbOut)return 'call';
+            return 'other';
+          }
+          function classify2(a,b){
+            const P=(palm(a)+palm(b))/2,T=P*0.45;
+            const fa=[ext(a,8,5),ext(a,12,9),ext(a,16,13),ext(a,20,17)],fb=[ext(b,8,5),ext(b,12,9),ext(b,16,13),ext(b,20,17)];
+            if(fa.every(Boolean)&&fb.every(Boolean)&&D(a[8],b[8])<T&&D(a[12],b[12])<T&&D(a[16],b[16])<T&&D(a[20],b[20])<T)return 'pray';
+            if(D(a[4],b[4])<T&&D(a[8],b[8])<T&&D(a[0],b[0])>P*1.2)return 'heart';
+            return null;
+          }
+          function draw(ls){
+            g2.clearRect(0,0,cv.width,cv.height);if(!ls)return;
+            ls.forEach(l=>{
+              g2.strokeStyle='#7df5ff';g2.lineWidth=3;g2.beginPath();
+              CON.forEach(([a,b])=>{g2.moveTo(l[a].x*cv.width,l[a].y*cv.height);g2.lineTo(l[b].x*cv.width,l[b].y*cv.height)});
+              g2.stroke();g2.fillStyle='#fff';
+              l.forEach(p=>{g2.beginPath();g2.arc(p.x*cv.width,p.y*cv.height,3,0,6.3);g2.fill()});
+            });
+          }
+          function hover(){
+            const e=ptrOn?document.elementFromPoint(cx,cy):null;
+            const c=e&&e.closest?e.closest('.card'):null;
+            if(c!==hov){if(hov)hov.classList.remove('hov');hov=c;if(c)c.classList.add('hov')}
+          }
+          function setPtr(on){ptrOn=on;cur.style.display=(on&&running)?'block':'none';hover();msg(on?'🎯 البوينتر ظاهر':'البوينتر اتخفى')}
+          function click(){
+            const e=document.elementFromPoint(cx,cy);
+            if(e&&e.tagName!=='BUTTON'&&e.tagName!=='INPUT'&&e.tagName!=='SELECT'){e.click();msg('🤏 ضغط')}
+          }
+          function act(a){
+            if(a==='tap')click();
+            else if(a==='back'){if(!back())msg('رجوع')}
+            else if(a==='home'){back();list.scrollTo({top:0,behavior:'smooth'});msg('🏠 هوم')}
+            else if(a==='lock'){$('lock').classList.add('on')}
+            else if(a==='pointer')setPtr(!ptrOn);
+            else if(a==='cam'){camHide=!camHide;$('cam').classList.toggle('hide',camHide)}
+            else if(a!=='none')msg(actName(a)+' (للموبايل كله بس)');
+          }
+          function handle(ls){
+            const l=ls[0];
+            const two=ls.length>1?classify2(ls[0],ls[1]):null;
+            const gest=two||classify(l);
+            if(gest===gcand)gc++;else{gcand=gest;gc=1}
+            const prev=gs;
+            if(gc>=3)gs=gest;
+            const a=MAP[gs]||'none';
+            $('g').textContent=gs==='none'||gs==='other'?'—':emo(gs)+' '+actName(a);
+            const p=l[9],now=performance.now();
+            const nx=Math.min(1,Math.max(0,((1-p.x)-0.15)/0.7)),ny=Math.min(1,Math.max(0,(p.y-0.15)/0.7));
+            if(!(a==='tap'&&prev===gs)){cx+=(nx*innerWidth-cx)*0.35;cy+=(ny*innerHeight-cy)*0.35}
+            cur.style.transform=`translate(${cx}px,${cy}px)`;
+            cur.classList.toggle('fist',a==='tap');
+            hover();
+            if(a==='scroll_down'&&$('pgB').classList.contains('on'))list.scrollTop+=innerHeight*0.02*SENS()*2;
+            else if(a==='scroll_up'&&$('pgB').classList.contains('on'))list.scrollTop-=innerHeight*0.02*SENS()*2;
+            else if(gs!==prev&&now-lastAct>700&&a!=='none'&&gs!=='none'&&gs!=='other'){lastAct=now;act(a)}
+          }
+          function loop(){
+            if(!running)return;
+            const v=$('v');
+            if(v.readyState>=2&&v.currentTime!==lastT){
+              lastT=v.currentTime;
+              let res=null;try{res=hl.detectForVideo(v,performance.now())}catch(e){}
+              const ls=res&&res.landmarks&&res.landmarks.length?res.landmarks:null;
+              draw(ls);
+              if(ls)handle(ls);
+              else{gcand='none';gs='none';gc=0;$('g').textContent='مفيش إيد';cur.classList.remove('fist')}
+            }
+            requestAnimationFrame(loop);
+          }
+          async function startDemo(){
+            $('dgo').disabled=true;$('dgo').textContent='جاري التحميل...';
+            try{
+              if(!hl){
+                MP=await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');
+                const fs=await MP.FilesetResolver.forVisionTasks(WASM);
+                try{hl=await MP.HandLandmarker.createFromOptions(fs,{baseOptions:{modelAssetPath:MODEL,delegate:'GPU'},runningMode:'VIDEO',numHands:2})}
+                catch(e){hl=await MP.HandLandmarker.createFromOptions(fs,{baseOptions:{modelAssetPath:MODEL,delegate:'CPU'},runningMode:'VIDEO',numHands:2})}
+              }
+              stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:640,height:480},audio:false});
+              const v=$('v');v.srcObject=stream;await v.play();
+              cv.width=v.videoWidth||640;cv.height=v.videoHeight||480;
+              $('cam').classList.add('on');
+              running=true;lastT=-1;cur.style.display=ptrOn?'block':'none';
+              $('dgo').textContent='إيقاف';$('dgo').classList.add('off');$('dgo').disabled=false;
+              requestAnimationFrame(loop);
+            }catch(e){
+              msg('مقدرتش أشغّل التجربة: '+((e&&e.message)||e));
+              $('dgo').disabled=false;$('dgo').textContent='ابدأ الكاميرا';
+            }
+          }
+          function stopDemo(){
+            running=false;if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;
+            $('cam').classList.remove('on');cur.style.display='none';
+            $('dgo').textContent='ابدأ الكاميرا';$('dgo').classList.remove('off');$('dgo').disabled=false;
+            $('g').textContent='—';back();
+          }
+          $('dgo').onclick=()=>running?stopDemo():startDemo();
+          $('dpv').onclick=()=>{camHide=!camHide;$('cam').classList.toggle('hide',camHide)};
+
+          /* ===== التبويبات ===== */
+          const tabs=document.querySelectorAll('.tabs button');
+          const pgs=['pgA','pgM','pgB'];
+          tabs.forEach((b,i)=>b.onclick=()=>{
+            tabs.forEach((x,k)=>x.classList.toggle('off',k!==i));
+            pgs.forEach((p,k)=>$(p).classList.toggle('on',k===i));
+            if(i!==2)stopDemo();
+            if(i===2&&HC)HC.stop().catch(()=>{});
+            setTimeout(refresh,300);
+          });
+          refresh();
+          </script>
+          </body>
+          </html>
+          HC_EOF_0
+          cat > android/app/src/main/java/com/myself/handcontrol/HC.java <<'HC_EOF_1'
+          package com.myself.handcontrol;
+
+          import android.content.Context;
+          import android.content.SharedPreferences;
+          import org.json.JSONObject;
+          import java.util.Iterator;
+          import java.util.Map;
+          import java.util.concurrent.ConcurrentHashMap;
+
+          public class HC {
+              public static final Map<String, String> map = new ConcurrentHashMap<>();
+              public static volatile float sens = 1f;
+              public static volatile boolean camVisible = true;
+              public static volatile boolean pointerOn = true;
+
+              static final String[][] DEF = {
+                  {"down", "scroll_down"}, {"up", "scroll_up"}, {"pinch", "tap"}, {"fist", "back"},
+                  {"rock", "home"}, {"pray", "lock"}, {"heart", "pointer"}, {"point", "none"},
+                  {"peace", "none"}, {"open", "none"}, {"call", "none"}, {"ily", "none"}
+              };
+
+              public static String emoji(String g) {
+                  switch (g) {
+                      case "down": return "\uD83D\uDC4E";
+                      case "up": return "\uD83D\uDC4D";
+                      case "pinch": return "\uD83E\uDD0F";
+                      case "fist": return "\u270A";
+                      case "rock": return "\uD83E\uDD18";
+                      case "pray": return "\uD83D\uDE4F";
+                      case "heart": return "\uD83E\uDEF6";
+                      case "point": return "\u261D\uFE0F";
+                      case "peace": return "\u270C\uFE0F";
+                      case "open": return "\uD83D\uDD90";
+                      case "call": return "\uD83E\uDD19";
+                      case "ily": return "\uD83E\uDD1F";
+                      default: return "-";
+                  }
+              }
+
+              public static String actionLabel(String a) {
+                  switch (a) {
+                      case "scroll_down": return "scroll down";
+                      case "scroll_up": return "scroll up";
+                      case "tap": return "tap";
+                      case "back": return "back";
+                      case "home": return "home";
+                      case "lock": return "lock screen";
+                      case "pointer": return "pointer on/off";
+                      case "recents": return "recent apps";
+                      case "notifications": return "notifications";
+                      case "swipe_left": return "swipe left";
+                      case "swipe_right": return "swipe right";
+                      case "cam": return "camera window on/off";
+                      default: return "no action";
+                  }
+              }
+
+              public static synchronized void load(Context c) {
+                  SharedPreferences p = c.getSharedPreferences("hc", 0);
+                  map.clear();
+                  for (String[] d : DEF) map.put(d[0], d[1]);
+                  String s = p.getString("map", null);
+                  if (s != null) {
+                      try {
+                          JSONObject o = new JSONObject(s);
+                          Iterator<String> it = o.keys();
+                          while (it.hasNext()) {
+                              String k = it.next();
+                              map.put(k, o.getString(k));
+                          }
+                      } catch (Exception e) { }
+                  }
+                  sens = p.getFloat("sens", 1f);
+                  camVisible = p.getBoolean("cam", true);
+                  pointerOn = p.getBoolean("ptr", true);
+              }
+
+              public static void saveMap(Context c, String json) {
+                  c.getSharedPreferences("hc", 0).edit().putString("map", json).apply();
+                  load(c);
+              }
+
+              public static void saveSens(Context c, float v) {
+                  sens = v;
+                  c.getSharedPreferences("hc", 0).edit().putFloat("sens", v).apply();
+              }
+
+              public static void saveCam(Context c, boolean v) {
+                  camVisible = v;
+                  c.getSharedPreferences("hc", 0).edit().putBoolean("cam", v).apply();
+              }
+
+              public static void savePtr(Context c, boolean v) {
+                  pointerOn = v;
+                  c.getSharedPreferences("hc", 0).edit().putBoolean("ptr", v).apply();
+              }
+          }
+          HC_EOF_1
+          cat > android/app/src/main/java/com/myself/handcontrol/MainActivity.java <<'HC_EOF_2'
+          package com.myself.handcontrol;
+
+          import android.os.Bundle;
+          import com.getcapacitor.BridgeActivity;
+
+          public class MainActivity extends BridgeActivity {
+              @Override
+              public void onCreate(Bundle savedInstanceState) {
+                  registerPlugin(HandControlPlugin.class);
+                  super.onCreate(savedInstanceState);
+              }
+          }
+          HC_EOF_2
+          cat > android/app/src/main/java/com/myself/handcontrol/HandControlPlugin.java <<'HC_EOF_3'
+          package com.myself.handcontrol;
+
+          import android.Manifest;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.provider.Settings;
+          import androidx.core.content.ContextCompat;
+          import com.getcapacitor.JSObject;
+          import com.getcapacitor.PermissionState;
+          import com.getcapacitor.Plugin;
+          import com.getcapacitor.PluginCall;
+          import com.getcapacitor.PluginMethod;
+          import com.getcapacitor.annotation.CapacitorPlugin;
+          import com.getcapacitor.annotation.Permission;
+          import com.getcapacitor.annotation.PermissionCallback;
+
+          @CapacitorPlugin(
+              name = "HandControl",
+              permissions = { @Permission(alias = "camera", strings = { Manifest.permission.CAMERA }) }
+          )
+          public class HandControlPlugin extends Plugin {
+
+              @PluginMethod
+              public void status(PluginCall call) {
+                  HC.load(getContext());
+                  JSObject o = new JSObject();
+                  o.put("accessibility", HandAccessibilityService.instance != null);
+                  o.put("camera", getPermissionState("camera") == PermissionState.GRANTED);
+                  o.put("running", HandService.running);
+                  o.put("pointer", HC.pointerOn);
+                  o.put("overlay", HC.camVisible);
+                  call.resolve(o);
+              }
+
+              @PluginMethod
+              public void openAccessibility(PluginCall call) {
+                  Intent i = new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS);
+                  i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                  getContext().startActivity(i);
+                  call.resolve();
+              }
+
+              @PluginMethod
+              public void setSensitivity(PluginCall call) {
+                  Double v = call.getDouble("value", 1.0);
+                  HC.saveSens(getContext(), (float) v.doubleValue());
+                  call.resolve();
+              }
+
+              @PluginMethod
+              public void setMapping(PluginCall call) {
+                  String m = call.getString("map");
+                  if (m != null) HC.saveMap(getContext(), m);
+                  call.resolve();
+              }
+
+              @PluginMethod
+              public void setOverlay(PluginCall call) {
+                  boolean v = call.getBoolean("visible", true);
+                  HC.saveCam(getContext(), v);
+                  HandAccessibilityService s = HandAccessibilityService.instance;
+                  if (s != null) s.refreshUi();
+                  call.resolve();
+              }
+
+              @PluginMethod
+              public void setPointer(PluginCall call) {
+                  boolean v = call.getBoolean("visible", true);
+                  HC.savePtr(getContext(), v);
+                  HandAccessibilityService s = HandAccessibilityService.instance;
+                  if (s != null) s.refreshUi();
+                  call.resolve();
+              }
+
+              @PluginMethod
+              public void start(PluginCall call) {
+                  if (HandAccessibilityService.instance == null) {
+                      call.reject("accessibility service is off");
+                      return;
+                  }
+                  if (getPermissionState("camera") != PermissionState.GRANTED) {
+                      requestPermissionForAlias("camera", call, "camPerm");
+                      return;
+                  }
+                  doStart(call);
+              }
+
+              @PermissionCallback
+              private void camPerm(PluginCall call) {
+                  if (getPermissionState("camera") == PermissionState.GRANTED) {
+                      doStart(call);
+                  } else {
+                      call.reject("camera permission denied");
+                  }
+              }
+
+              private void doStart(PluginCall call) {
+                  try {
+                      Context c = getContext();
+                      HC.load(c);
+                      Intent i = new Intent(c, HandService.class);
+                      ContextCompat.startForegroundService(c, i);
+                      call.resolve();
+                  } catch (Exception e) {
+                      call.reject("could not start: " + e.getMessage());
+                  }
+              }
+
+              @PluginMethod
+              public void stop(PluginCall call) {
+                  Context c = getContext();
+                  c.stopService(new Intent(c, HandService.class));
+                  call.resolve();
+              }
+          }
+          HC_EOF_3
+          cat > android/app/src/main/java/com/myself/handcontrol/HandPreview.java <<'HC_EOF_4'
+          package com.myself.handcontrol;
+
+          import android.content.Context;
+          import android.graphics.Bitmap;
+          import android.graphics.Canvas;
+          import android.graphics.Color;
+          import android.graphics.Paint;
+          import android.graphics.RectF;
+          import android.view.View;
+          import java.util.List;
+
+          public class HandPreview extends View {
+              private volatile Bitmap bmp;
+              private volatile List<float[][]> hands;
+              private volatile String label = "";
+              private final Paint pb = new Paint(Paint.FILTER_BITMAP_FLAG);
+              private final Paint pl = new Paint(Paint.ANTI_ALIAS_FLAG);
+              private final Paint pt = new Paint(Paint.ANTI_ALIAS_FLAG);
+              private final Paint bg = new Paint();
+              private final RectF dst = new RectF();
+
+              static final int[][] CON = {
+                  {0,1},{1,2},{2,3},{3,4},{0,5},{5,6},{6,7},{7,8},{5,9},{9,10},{10,11},{11,12},
+                  {9,13},{13,14},{14,15},{15,16},{13,17},{17,18},{18,19},{19,20},{0,17}
+              };
+
+              public HandPreview(Context c) {
+                  super(c);
+                  setBackgroundColor(Color.BLACK);
+                  pl.setColor(0xFF7DF5FF);
+                  pl.setStrokeWidth(4f);
+                  pt.setColor(Color.WHITE);
+                  pt.setTextSize(34f);
+                  bg.setColor(0xAA000000);
+              }
+
+              public void update(Bitmap b, List<float[][]> h, String text) {
+                  bmp = b;
+                  hands = h;
+                  label = text == null ? "" : text;
+                  postInvalidate();
+              }
+
+              @Override
+              protected void onDraw(Canvas c) {
+                  super.onDraw(c);
+                  int w = getWidth(), h = getHeight();
+                  Bitmap b = bmp;
+                  if (b != null) {
+                      // fill the view, keep aspect (center crop)
+                      float s = Math.max((float) w / b.getWidth(), (float) h / b.getHeight());
+                      float dw = b.getWidth() * s, dh = b.getHeight() * s;
+                      dst.set((w - dw) / 2, (h - dh) / 2, (w + dw) / 2, (h + dh) / 2);
+                      c.drawBitmap(b, null, dst, pb);
+                      List<float[][]> hs = hands;
+                      if (hs != null) {
+                          for (float[][] p : hs) {
+                              for (int[] e : CON) {
+                                  c.drawLine(dst.left + p[e[0]][0] * dw, dst.top + p[e[0]][1] * dh,
+                                             dst.left + p[e[1]][0] * dw, dst.top + p[e[1]][1] * dh, pl);
+                              }
+                          }
+                      }
+                  }
+                  c.drawRect(0, h - 50, w, h, bg);
+                  c.drawText(label, 10, h - 12, pt);
+              }
+          }
+          HC_EOF_4
+          cat > android/app/src/main/java/com/myself/handcontrol/HandAccessibilityService.java <<'HC_EOF_5'
+          package com.myself.handcontrol;
+
+          import android.accessibilityservice.AccessibilityService;
+          import android.accessibilityservice.GestureDescription;
+          import android.content.Intent;
+          import android.graphics.Bitmap;
+          import android.graphics.Path;
+          import android.graphics.PixelFormat;
+          import android.graphics.drawable.GradientDrawable;
+          import android.os.Build;
+          import android.os.Handler;
+          import android.os.Looper;
+          import android.util.DisplayMetrics;
+          import android.view.Gravity;
+          import android.view.MotionEvent;
+          import android.view.View;
+          import android.view.WindowManager;
+          import android.view.accessibility.AccessibilityEvent;
+          import java.util.List;
+
+          public class HandAccessibilityService extends AccessibilityService {
+              public static volatile HandAccessibilityService instance;
+
+              private final Handler h = new Handler(Looper.getMainLooper());
+              private WindowManager wm;
+              private View ptr;
+              private WindowManager.LayoutParams plp;
+              private HandPreview prev;
+              private WindowManager.LayoutParams vlp;
+              private boolean active = false;
+              private int W = 1080, H = 1920;
+              public volatile float px = 540, py = 960;
+
+              @Override
+              protected void onServiceConnected() {
+                  super.onServiceConnected();
+                  instance = this;
+                  wm = (WindowManager) getSystemService(WINDOW_SERVICE);
+                  HC.load(this);
+              }
+
+              @Override
+              public void onAccessibilityEvent(AccessibilityEvent event) { }
+
+              @Override
+              public void onInterrupt() { }
+
+              @Override
+              public boolean onUnbind(Intent intent) {
+                  instance = null;
+                  stopUi();
+                  return super.onUnbind(intent);
+              }
+
+              private int dp(int v) {
+                  return Math.round(v * getResources().getDisplayMetrics().density);
+              }
+
+              private void screen() {
+                  try {
+                      DisplayMetrics m = new DisplayMetrics();
+                      wm.getDefaultDisplay().getRealMetrics(m);
+                      W = m.widthPixels;
+                      H = m.heightPixels;
+                  } catch (Exception e) { }
+              }
+
+              public int width() { screen(); return W; }
+              public int height() { screen(); return H; }
+
+              /* ---------- overlay windows ---------- */
+              public void startUi() {
+                  active = true;
+                  refreshUi();
+              }
+
+              public void stopUi() {
+                  active = false;
+                  h.post(new Runnable() { public void run() { removePtr(); removePrev(); } });
+              }
+
+              public void refreshUi() {
+                  h.post(new Runnable() {
+                      public void run() {
+                          screen();
+                          if (active && HC.pointerOn) addPtr(); else removePtr();
+                          if (active && HC.camVisible) addPrev(); else removePrev();
+                      }
+                  });
+              }
+
+              private void addPtr() {
+                  if (ptr != null) return;
+                  try {
+                      int size = dp(44);
+                      View v = new View(this);
+                      GradientDrawable g = new GradientDrawable();
+                      g.setShape(GradientDrawable.OVAL);
+                      g.setColor(0x557DF5FF);
+                      g.setStroke(dp(3), 0xFF7DF5FF);
+                      v.setBackground(g);
+                      WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
+                          size, size, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                          WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                              | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+                              | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
+                              | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                          PixelFormat.TRANSLUCENT);
+                      lp.gravity = Gravity.TOP | Gravity.START;
+                      lp.x = (int) px - size / 2;
+                      lp.y = (int) py - size / 2;
+                      wm.addView(v, lp);
+                      ptr = v;
+                      plp = lp;
+                  } catch (Exception e) {
+                      ptr = null;
+                  }
+              }
+
+              private void removePtr() {
+                  if (ptr != null) {
+                      try { wm.removeView(ptr); } catch (Exception e) { }
+                      ptr = null;
+                  }
+              }
+
+              private void addPrev() {
+                  if (prev != null) return;
+                  try {
+                      final HandPreview v = new HandPreview(this);
+                      final WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
+                          dp(150), dp(200), WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                          WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                              | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+                              | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
+                              | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                          PixelFormat.TRANSLUCENT);
+                      lp.gravity = Gravity.TOP | Gravity.START;
+                      lp.x = getSharedPreferences("hc", 0).getInt("vx", W - dp(160));
+                      lp.y = getSharedPreferences("hc", 0).getInt("vy", dp(80));
+                      v.setOnTouchListener(new View.OnTouchListener() {
+                          float dx, dy;
+                          public boolean onTouch(View view, MotionEvent e) {
+                              switch (e.getActionMasked()) {
+                                  case MotionEvent.ACTION_DOWN:
+                                      dx = lp.x - e.getRawX();
+                                      dy = lp.y - e.getRawY();
+                                      return true;
+                                  case MotionEvent.ACTION_MOVE:
+                                      lp.x = (int) (e.getRawX() + dx);
+                                      lp.y = (int) (e.getRawY() + dy);
+                                      try { wm.updateViewLayout(view, lp); } catch (Exception ex) { }
+                                      return true;
+                                  case MotionEvent.ACTION_UP:
+                                      getSharedPreferences("hc", 0).edit().putInt("vx", lp.x).putInt("vy", lp.y).apply();
+                                      return true;
+                              }
+                              return false;
+                          }
+                      });
+                      wm.addView(v, lp);
+                      prev = v;
+                      vlp = lp;
+                  } catch (Exception e) {
+                      prev = null;
+                  }
+              }
+
+              private void removePrev() {
+                  if (prev != null) {
+                      try { wm.removeView(prev); } catch (Exception e) { }
+                      prev = null;
+                  }
+              }
+
+              public void updatePreview(Bitmap b, List<float[][]> hands, String label) {
+                  HandPreview v = prev;
+                  if (v != null) v.update(b, hands, label);
+              }
+
+              public void movePointer(final float x, final float y) {
+                  px = x;
+                  py = y;
+                  h.post(new Runnable() {
+                      public void run() {
+                          if (ptr != null && plp != null) {
+                              plp.x = (int) px - plp.width / 2;
+                              plp.y = (int) py - plp.height / 2;
+                              try { wm.updateViewLayout(ptr, plp); } catch (Exception e) { }
+                          }
+                      }
+                  });
+              }
+
+              /* ---------- actions ---------- */
+              private void swipe(float x1, float y1, float x2, float y2, long dur) {
+                  try {
+                      Path p = new Path();
+                      p.moveTo(x1, y1);
+                      p.lineTo(x2, y2);
+                      GestureDescription.Builder b = new GestureDescription.Builder();
+                      b.addStroke(new GestureDescription.StrokeDescription(p, 0, dur));
+                      dispatchGesture(b.build(), null, null);
+                  } catch (Exception e) { }
+              }
+
+              public void doAction(final String a) {
+                  h.post(new Runnable() {
+                      public void run() { runAction(a); }
+                  });
+              }
+
+              private void runAction(String a) {
+                  screen();
+                  float d = H * 0.3f * HC.sens;
+                  float cx = W / 2f, cy = H / 2f;
+                  switch (a) {
+                      case "scroll_down": swipe(cx, cy + d / 2, cx, cy - d / 2, 220); break;
+                      case "scroll_up": swipe(cx, cy - d / 2, cx, cy + d / 2, 220); break;
+                      case "swipe_left": swipe(W * 0.8f, cy, W * 0.2f, cy, 220); break;
+                      case "swipe_right": swipe(W * 0.2f, cy, W * 0.8f, cy, 220); break;
+                      case "tap": {
+                          try {
+                              Path p = new Path();
+                              p.moveTo(px, py);
+                              GestureDescription.Builder b = new GestureDescription.Builder();
+                              b.addStroke(new GestureDescription.StrokeDescription(p, 0, 60));
+                              dispatchGesture(b.build(), null, null);
+                          } catch (Exception e) { }
+                          break;
+                      }
+                      case "back": performGlobalAction(GLOBAL_ACTION_BACK); break;
+                      case "home": performGlobalAction(GLOBAL_ACTION_HOME); break;
+                      case "recents": performGlobalAction(GLOBAL_ACTION_RECENTS); break;
+                      case "notifications": performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS); break;
+                      case "lock":
+                          if (Build.VERSION.SDK_INT >= 28) performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN);
+                          break;
+                      case "pointer":
+                          HC.savePtr(this, !HC.pointerOn);
+                          refreshUi();
+                          break;
+                      case "cam":
+                          HC.saveCam(this, !HC.camVisible);
+                          refreshUi();
+                          break;
+                      default: break;
+                  }
+              }
+          }
+          HC_EOF_5
+          cat > android/app/src/main/java/com/myself/handcontrol/HandService.java <<'HC_EOF_6'
+          package com.myself.handcontrol;
+
+          import android.app.Notification;
+          import android.app.NotificationChannel;
+          import android.app.NotificationManager;
+          import android.app.Service;
+          import android.content.Intent;
+          import android.content.pm.ServiceInfo;
+          import android.graphics.Bitmap;
+          import android.graphics.Matrix;
+          import android.os.Build;
+          import android.os.IBinder;
+          import android.util.Size;
+          import androidx.annotation.NonNull;
+          import androidx.camera.core.CameraSelector;
+          import androidx.camera.core.ImageAnalysis;
+          import androidx.camera.core.ImageProxy;
+          import androidx.camera.lifecycle.ProcessCameraProvider;
+          import androidx.core.content.ContextCompat;
+          import androidx.lifecycle.Lifecycle;
+          import androidx.lifecycle.LifecycleOwner;
+          import androidx.lifecycle.LifecycleRegistry;
+          import com.google.common.util.concurrent.ListenableFuture;
+          import com.google.mediapipe.framework.image.BitmapImageBuilder;
+          import com.google.mediapipe.tasks.components.containers.NormalizedLandmark;
+          import com.google.mediapipe.tasks.core.BaseOptions;
+          import com.google.mediapipe.tasks.vision.core.RunningMode;
+          import com.google.mediapipe.tasks.vision.handlandmarker.HandLandmarker;
+          import com.google.mediapipe.tasks.vision.handlandmarker.HandLandmarkerResult;
+          import java.util.ArrayList;
+          import java.util.List;
+          import java.util.concurrent.ExecutorService;
+          import java.util.concurrent.Executors;
+
+          public class HandService extends Service implements LifecycleOwner {
+              public static volatile boolean running = false;
+
+              private LifecycleRegistry reg;
+              private ExecutorService ex;
+              private ProcessCameraProvider provider;
+              private HandLandmarker hl;
+
+              // gesture state
+              private String cand = "none", gs = "none";
+              private int gc = 0;
+              private long lastAct = 0, lastScroll = 0;
+              private float cx = -1, cy = -1;
+
+              @NonNull
+              @Override
+              public Lifecycle getLifecycle() {
+                  return reg;
+              }
+
+              @Override
+              public void onCreate() {
+                  super.onCreate();
+                  reg = new LifecycleRegistry(this);
+                  reg.setCurrentState(Lifecycle.State.CREATED);
+              }
+
+              @Override
+              public IBinder onBind(Intent intent) {
+                  return null;
+              }
+
+              @Override
+              public int onStartCommand(Intent intent, int flags, int startId) {
+                  goForeground();
+                  if (running) return START_NOT_STICKY;
+                  running = true;
+                  HC.load(this);
+                  HandAccessibilityService s = HandAccessibilityService.instance;
+                  if (s != null) s.startUi();
+                  ex = Executors.newSingleThreadExecutor();
+                  ex.execute(new Runnable() {
+                      public void run() {
+                          try {
+                              BaseOptions base = BaseOptions.builder().setModelAssetPath("hand_landmarker.task").build();
+                              HandLandmarker.HandLandmarkerOptions o = HandLandmarker.HandLandmarkerOptions.builder()
+                                  .setBaseOptions(base)
+                                  .setNumHands(2)
+                                  .setRunningMode(RunningMode.IMAGE)
+                                  .build();
+                              hl = HandLandmarker.createFromOptions(getApplicationContext(), o);
+                          } catch (Exception e) {
+                              running = false;
+                              stopSelf();
+                              return;
+                          }
+                          ContextCompat.getMainExecutor(HandService.this).execute(new Runnable() {
+                              public void run() { bindCamera(); }
+                          });
+                      }
+                  });
+                  return START_NOT_STICKY;
+              }
+
+              private void goForeground() {
+                  String id = "hc_run";
+                  NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+                  if (Build.VERSION.SDK_INT >= 26) {
+                      nm.createNotificationChannel(new NotificationChannel(id, "Hand Control", NotificationManager.IMPORTANCE_LOW));
+                  }
+                  Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, id) : new Notification.Builder(this);
+                  Notification n = b.setContentTitle("Hand Control")
+                      .setContentText("Camera is tracking your hand")
+                      .setSmallIcon(android.R.drawable.ic_menu_camera)
+                      .setOngoing(true)
+                      .build();
+                  if (Build.VERSION.SDK_INT >= 29) {
+                      startForeground(7, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA);
+                  } else {
+                      startForeground(7, n);
+                  }
+              }
+
+              private void bindCamera() {
+                  final ListenableFuture<ProcessCameraProvider> f = ProcessCameraProvider.getInstance(this);
+                  f.addListener(new Runnable() {
+                      public void run() {
+                          try {
+                              provider = f.get();
+                              ImageAnalysis ia = new ImageAnalysis.Builder()
+                                  .setTargetResolution(new Size(480, 640))
+                                  .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                                  .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
+                                  .build();
+                              ia.setAnalyzer(ex, new ImageAnalysis.Analyzer() {
+                                  public void analyze(@NonNull ImageProxy image) {
+                                      try { handleFrame(image); } catch (Throwable t) { }
+                                      finally { image.close(); }
+                                  }
+                              });
+                              provider.unbindAll();
+                              reg.setCurrentState(Lifecycle.State.STARTED);
+                              provider.bindToLifecycle(HandService.this, CameraSelector.DEFAULT_FRONT_CAMERA, ia);
+                          } catch (Exception e) {
+                              running = false;
+                              stopSelf();
+                          }
+                      }
+                  }, ContextCompat.getMainExecutor(this));
+              }
+
+              @Override
+              public void onDestroy() {
+                  running = false;
+                  try { if (provider != null) provider.unbindAll(); } catch (Exception e) { }
+                  try { reg.setCurrentState(Lifecycle.State.DESTROYED); } catch (Exception e) { }
+                  try { if (ex != null) ex.shutdownNow(); } catch (Exception e) { }
+                  try { if (hl != null) hl.close(); } catch (Exception e) { }
+                  HandAccessibilityService s = HandAccessibilityService.instance;
+                  if (s != null) s.stopUi();
+                  super.onDestroy();
+              }
+
+              /* ---------------- frame handling ---------------- */
+              private void handleFrame(ImageProxy image) {
+                  if (hl == null) return;
+                  Bitmap raw = image.toBitmap();
+                  Matrix m = new Matrix();
+                  m.postRotate(image.getImageInfo().getRotationDegrees());
+                  m.postScale(-1f, 1f);
+                  Bitmap b = Bitmap.createBitmap(raw, 0, 0, raw.getWidth(), raw.getHeight(), m, true);
+                  HandLandmarkerResult res = hl.detect(new BitmapImageBuilder(b).build());
+                  List<float[][]> hands = new ArrayList<>();
+                  for (List<NormalizedLandmark> l : res.landmarks()) {
+                      float[][] p = new float[21][2];
+                      for (int i = 0; i < 21 && i < l.size(); i++) {
+                          p[i][0] = l.get(i).x();
+                          p[i][1] = l.get(i).y();
+                      }
+                      hands.add(p);
+                  }
+                  process(b, hands);
+              }
+
+              private void process(Bitmap b, List<float[][]> hands) {
+                  HandAccessibilityService acc = HandAccessibilityService.instance;
+                  if (acc == null) return;
+                  long now = System.currentTimeMillis();
+                  if (hands.isEmpty()) {
+                      cand = "none"; gs = "none"; gc = 0;
+                      acc.updatePreview(b, hands, "no hand");
+                      return;
+                  }
+                  float[][] l = hands.get(0);
+                  String two = hands.size() > 1 ? classify2(hands.get(0), hands.get(1)) : null;
+                  String gest = two != null ? two : classify(l);
+                  if (gest.equals(cand)) gc++; else { cand = gest; gc = 1; }
+                  String prev = gs;
+                  if (gc >= 3) gs = gest;
+                  String act = HC.map.get(gs);
+                  if (act == null) act = "none";
+                  acc.updatePreview(b, hands, HC.emoji(gs) + " " + HC.actionLabel(act));
+
+                  // pointer follows the palm
+                  int W = acc.width(), H = acc.height();
+                  float nx = Math.min(1f, Math.max(0f, (l[9][0] - 0.15f) / 0.7f));
+                  float ny = Math.min(1f, Math.max(0f, (l[9][1] - 0.15f) / 0.7f));
+                  if (cx < 0) { cx = W / 2f; cy = H / 2f; }
+                  boolean freeze = act.equals("tap") && prev.equals(gs);
+                  if (!freeze) {
+                      cx += (nx * W - cx) * 0.35f;
+                      cy += (ny * H - cy) * 0.35f;
+                      acc.movePointer(cx, cy);
+                  }
+
+                  if (act.equals("scroll_down") || act.equals("scroll_up")) {
+                      long gap = (long) (450 / Math.max(0.5f, HC.sens));
+                      if (now - lastScroll > gap) { lastScroll = now; acc.doAction(act); }
+                  } else if (!gs.equals(prev) && now - lastAct > 700 && !act.equals("none") && !gs.equals("none") && !gs.equals("other")) {
+                      lastAct = now;
+                      acc.doAction(act);
+                  }
+              }
+
+              private static double D(float[] a, float[] b) {
+                  return Math.hypot(a[0] - b[0], a[1] - b[1]);
+              }
+
+              private static boolean ext(float[][] l, int t, int m) {
+                  return D(l[t], l[0]) > D(l[m], l[0]) * 1.35;
+              }
+
+              private static double palm(float[][] l) {
+                  double d = D(l[0], l[5]);
+                  return d == 0 ? 1 : d;
+              }
+
+              private static String classify(float[][] l) {
+                  double P = palm(l);
+                  boolean f0 = ext(l, 8, 5), f1 = ext(l, 12, 9), f2 = ext(l, 16, 13), f3 = ext(l, 20, 17);
+                  int n = (f0 ? 1 : 0) + (f1 ? 1 : 0) + (f2 ? 1 : 0) + (f3 ? 1 : 0);
+                  boolean thumbOut = D(l[4], l[5]) > P * 0.6;
+                  if (!thumbOut && D(l[4], l[8]) < P * 0.28 && (f1 || f2)) return "pinch";
+                  if (n == 0 && thumbOut) {
+                      if (l[4][1] < l[3][1] && l[3][1] < l[2][1] && l[4][1] < l[5][1]) return "up";
+                      if (l[4][1] > l[3][1] && l[3][1] > l[2][1] && l[4][1] > l[5][1]) return "down";
+                  }
+                  if (n == 0 && !thumbOut) return "fist";
+                  if (f0 && !f1 && !f2 && f3) return thumbOut ? "ily" : "rock";
+                  if (f0 && !f1 && !f2 && !f3 && !thumbOut) return "point";
+                  if (f0 && f1 && !f2 && !f3) return "peace";
+                  if (n == 4) return "open";
+                  if (!f0 && !f1 && !f2 && f3 && thumbOut) return "call";
+                  return "other";
+              }
+
+              private static String classify2(float[][] a, float[][] b) {
+                  double P = (palm(a) + palm(b)) / 2, T = P * 0.45;
+                  boolean allA = ext(a, 8, 5) && ext(a, 12, 9) && ext(a, 16, 13) && ext(a, 20, 17);
+                  boolean allB = ext(b, 8, 5) && ext(b, 12, 9) && ext(b, 16, 13) && ext(b, 20, 17);
+                  if (allA && allB && D(a[8], b[8]) < T && D(a[12], b[12]) < T && D(a[16], b[16]) < T && D(a[20], b[20]) < T) return "pray";
+                  if (D(a[4], b[4]) < T && D(a[8], b[8]) < T && D(a[0], b[0]) > P * 1.2) return "heart";
+                  return null;
+              }
+          }
+          HC_EOF_6
+          cat > android/app/src/main/res/xml/accessibility_config.xml <<'HC_EOF_7'
+          <?xml version="1.0" encoding="utf-8"?>
+          <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+              android:accessibilityEventTypes="typeWindowStateChanged"
+              android:accessibilityFeedbackType="feedbackGeneric"
+              android:accessibilityFlags="flagDefault"
+              android:canPerformGestures="true"
+              android:description="@string/hc_desc"
+              android:notificationTimeout="100" />
+          HC_EOF_7
+          cat > android/app/src/main/res/values/hc_strings.xml <<'HC_EOF_8'
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <string name="hc_desc">Hand Control: performs swipes, taps and navigation actions from hand gestures, and shows the pointer and camera window.</string>
+          </resources>
+          HC_EOF_8
+          cat > patch_android.py <<'HC_EOF_9'
+          import re, sys
+          root = 'android'
+          # manifest
+          mp = root + '/app/src/main/AndroidManifest.xml'
+          s = open(mp, encoding='utf-8').read()
+          perms = ''
+          for p in ['CAMERA', 'FOREGROUND_SERVICE', 'FOREGROUND_SERVICE_CAMERA', 'POST_NOTIFICATIONS', 'WAKE_LOCK']:
+              line = '<uses-permission android:name="android.permission.%s" />' % p
+              if line not in s:
+                  perms += '    ' + line + '\n'
+          if perms:
+              s = s.replace('<application', perms + '    <application', 1)
+          svc = '''
+                  <service
+                      android:name=".HandAccessibilityService"
+                      android:exported="true"
+                      android:label="Hand Control"
+                      android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+                      <intent-filter>
+                          <action android:name="android.accessibilityservice.AccessibilityService" />
+                      </intent-filter>
+                      <meta-data
+                          android:name="android.accessibilityservice"
+                          android:resource="@xml/accessibility_config" />
+                  </service>
+                  <service
+                      android:name=".HandService"
+                      android:exported="false"
+                      android:foregroundServiceType="camera" />
+          '''
+          if 'HandAccessibilityService' not in s:
+              s = s.replace('</application>', svc + '    </application>', 1)
+          open(mp, 'w', encoding='utf-8').write(s)
+          # minSdk
+          vp = root + '/variables.gradle'
+          v = open(vp).read()
+          v = re.sub(r'minSdkVersion\s*=\s*\d+', 'minSdkVersion = 24', v)
+          open(vp, 'w').write(v)
+          # dependencies
+          gp = root + '/app/build.gradle'
+          g = open(gp).read()
+          if 'tasks-vision' not in g:
+              g += '''
+          dependencies {
+              implementation 'com.google.mediapipe:tasks-vision:0.10.14'
+              implementation 'androidx.camera:camera-core:1.3.4'
+              implementation 'androidx.camera:camera-camera2:1.3.4'
+              implementation 'androidx.camera:camera-lifecycle:1.3.4'
+          }
+          '''
+              open(gp, 'w').write(g)
+          print('patched OK')
+          HC_EOF_9
+      - name: Patch manifest, gradle, minSdk
+        run: python3 patch_android.py
+      - name: Download hand model
+        run: curl -L --fail -o android/app/src/main/assets/hand_landmarker.task https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task
+      - name: Sync Capacitor
+        run: npx cap sync android
+      - name: Build debug APK
+        run: cd android && chmod +x gradlew && ./gradlew assembleDebug --no-daemon --stacktrace
+      - name: Rename APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk hand-control.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hand-control-apk
+          path: hand-control.apk
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Hand Control build ${{ github.run_number }}
+          files: hand-control.apk
