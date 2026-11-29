@@ -35,6 +35,8 @@ input[type=range]{width:100%}
 #detail{position:fixed;inset:0;z-index:20;display:none;place-content:center;justify-items:center;gap:12px;background:rgba(5,11,31,.96);text-align:center}
 #detail.on{display:grid}
 #detail b{font-size:72px}#detail span{font-size:22px}#detail small{color:#9fc3d6;font-size:14px}
+#lock{position:fixed;inset:0;z-index:60;display:none;place-content:center;justify-items:center;gap:12px;background:#000;text-align:center}
+#lock.on{display:grid}#lock b{font-size:72px}#lock span{font-size:22px}#lock small{color:#9fc3d6;font-size:14px}
 #msg{position:fixed;top:calc(env(safe-area-inset-top,0px) + 60px);left:50%;transform:translateX(-50%);z-index:50;background:rgba(14,34,60,.97);border:1px solid rgba(255,255,255,.3);border-radius:16px;padding:10px 16px;font-size:14px;max-width:92vw;text-align:center;display:none}
 </style>
 </head>
@@ -51,18 +53,19 @@ input[type=range]{width:100%}
   <button id='aA'>1) فعّل إمكانية الوصول</button>
   <button id='aS'>2) ابدأ التحكم</button>
   <label>الحساسية<input id='sensN' type='range' min='5' max='20' value='10'></label>
-  <div class='help'>بعد ما تبدأ، افتح أي تطبيق (تيك توك مثلًا) وخلّي وشك قدام الكاميرا الأمامية:<br>✋ كف مفتوح وحرّكه لفوق أو تحت أو يمين أو شمال = سحب بنفس الاتجاه<br>✊ قبضة = ضغطة في نص الشاشة<br>✌ علامة النصر = رجوع<br>عشان توقف التحكم، ارجع للتطبيق واضغط «إيقاف التحكم».</div>
+  <div class='help'>بعد ما تبدأ، افتح أي تطبيق وخلّي وشك قدام الكاميرا الأمامية:<br>👎 سكرول داون · 👍 سكرول اب<br>🤏 ضغطة على العنصر المحدد (عند البوينتر)<br>🫶 إظهار/إخفاء البوينتر · 🤘 الهوم<br>✊ خطوة للخلف · 🙏 شاشة القفل<br>عشان توقف التحكم، ارجع للتطبيق واضغط «إيقاف التحكم».</div>
 </div>
 
 <div class='pg' id='pgB'>
   <div id='list'></div>
-  <div class='help'>✋ كف مفتوح وحرّكه لفوق/تحت = سكرول · ✊ قبضة = ضغط · ✌ = رجوع</div>
+  <div class='help'>👎 سكرول تحت · 👍 سكرول فوق · 🤏 ضغط · 🫶 بوينتر · 🤘 هوم · ✊ رجوع · 🙏 قفل</div>
   <div id='dbar'><button id='dgo'>ابدأ الكاميرا</button><label>الحساسية<input id='dsens' type='range' min='1' max='10' value='5'></label><button id='dpv' class='off'>المعاينة</button></div>
 </div>
 
 <div id='cam'><video id='v' playsinline muted></video><canvas id='c'></canvas></div>
 <div id='cur'></div>
-<div id='detail'><b id='dE'></b><span id='dT'></span><small>✌ للرجوع</small></div>
+<div id='detail'><b id='dE'></b><span id='dT'></span><small>✊ للرجوع</small></div>
+<div id='lock'><b>🔒</b><span>شاشة القفل (تجربة)</span><small>✊ أو دوس للرجوع</small></div>
 <div id='msg'></div>
 
 <script type='module'>
@@ -114,64 +117,82 @@ const E=['🍉','🚀','🎧','📚','🌵','🎮','🍕','🪁','🧩','🎨'];
 const list=$('list');
 function openD(d){$('dE').textContent=d.dataset.e;$('dT').textContent='كارت رقم '+d.dataset.n;$('detail').classList.add('on')}
 for(let i=1;i<=30;i++){const d=document.createElement('div');d.className='card';d.dataset.n=i;d.dataset.e=E[i%E.length];d.innerHTML=`<em>${E[i%E.length]}</em><span>كارت رقم ${i}</span>`;d.onclick=()=>openD(d);list.appendChild(d)}
-function back(){if($('detail').classList.contains('on')){$('detail').classList.remove('on');return true}return false}
-$('detail').onclick=back;
-let MP=null,hl=null,stream=null,running=false,lastT=-1,gcand='none',gs='none',gc=0,lastAct=0,py=null,cx=innerWidth/2,cy=innerHeight/2,hov=null;
-const hist=[];
+function back(){if($('lock').classList.contains('on')){$('lock').classList.remove('on');return true}if($('detail').classList.contains('on')){$('detail').classList.remove('on');return true}return false}
+$('detail').onclick=back;$('lock').onclick=back;
+let MP=null,hl=null,stream=null,running=false,lastT=-1,gcand='none',gs='none',gc=0,lastAct=0,cx=innerWidth/2,cy=innerHeight/2,hov=null,ptrOn=true,twoCand='none',twoC=0;
 const cur=$('cur'),cv=$('c'),g2=cv.getContext('2d');
 const SENS=()=>+$('dsens').value/5;
-const NAMES={open:'✋ كف مفتوح',fist:'✊ قبضة',victory:'✌ رجوع',other:'🖐 حركة تانية'};
+/* الحركات: 👎 سكرول داون · 👍 سكرول اب · 🤏 ضغطة · 🫶 بوينتر · 🤘 هوم · ✊ رجوع · 🙏 لوك سكرين */
+const NAMES={down:'👎 سكرول لتحت',up:'👍 سكرول لفوق',pinch:'🤏 ضغطة',heart:'🫶 البوينتر',rock:'🤘 هوم',fist:'✊ رجوع',pray:'🙏 لوك سكرين',other:'🖐 حركة تانية'};
 const CON=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
 const D=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const ext=(l,t,m)=>D(l[t],l[0])>D(l[m],l[0])*1.35;
+const palm=l=>D(l[0],l[5])||1;
 function classify(l){
+  const P=palm(l);
   const f=[ext(l,8,5),ext(l,12,9),ext(l,16,13),ext(l,20,17)];
   const n=f.filter(Boolean).length;
-  if(n===4)return 'open';
-  if(n===0)return 'fist';
-  if(f[0]&&f[1]&&!f[2]&&!f[3])return 'victory';
+  const thumbOut=D(l[4],l[5])>P*0.6;
+  if(!thumbOut&&D(l[4],l[8])<P*0.28&&(f[1]||f[2]))return 'pinch';
+  if(n===0&&thumbOut){
+    if(l[4].y<l[3].y&&l[3].y<l[2].y&&l[4].y<l[5].y)return 'up';
+    if(l[4].y>l[3].y&&l[3].y>l[2].y&&l[4].y>l[5].y)return 'down';
+  }
+  if(n===0&&!thumbOut)return 'fist';
+  if(f[0]&&!f[1]&&!f[2]&&f[3])return 'rock';
   return 'other';
 }
-function draw(l){
-  g2.clearRect(0,0,cv.width,cv.height);if(!l)return;
-  g2.strokeStyle='#7df5ff';g2.lineWidth=3;g2.beginPath();
-  CON.forEach(([a,b])=>{g2.moveTo(l[a].x*cv.width,l[a].y*cv.height);g2.lineTo(l[b].x*cv.width,l[b].y*cv.height)});
-  g2.stroke();g2.fillStyle='#fff';
-  l.forEach(p=>{g2.beginPath();g2.arc(p.x*cv.width,p.y*cv.height,3,0,6.3);g2.fill()});
+/* حركات بإيدين: 🙏 كفين ملزوقين، 🫶 القلب (الإبهامين والسبابتين متلاصقين) */
+function classify2(a,b){
+  const P=(palm(a)+palm(b))/2,T=P*0.45;
+  const fa=[ext(a,8,5),ext(a,12,9),ext(a,16,13),ext(a,20,17)],fb=[ext(b,8,5),ext(b,12,9),ext(b,16,13),ext(b,20,17)];
+  if(fa.every(Boolean)&&fb.every(Boolean)&&D(a[8],b[8])<T&&D(a[12],b[12])<T&&D(a[16],b[16])<T&&D(a[20],b[20])<T)return 'pray';
+  if(D(a[4],b[4])<T&&D(a[8],b[8])<T&&D(a[0],b[0])>P*1.2)return 'heart';
+  return null;
+}
+function draw(ls){
+  g2.clearRect(0,0,cv.width,cv.height);if(!ls)return;
+  ls.forEach(l=>{
+    g2.strokeStyle='#7df5ff';g2.lineWidth=3;g2.beginPath();
+    CON.forEach(([a,b])=>{g2.moveTo(l[a].x*cv.width,l[a].y*cv.height);g2.lineTo(l[b].x*cv.width,l[b].y*cv.height)});
+    g2.stroke();g2.fillStyle='#fff';
+    l.forEach(p=>{g2.beginPath();g2.arc(p.x*cv.width,p.y*cv.height,3,0,6.3);g2.fill()});
+  });
 }
 function hover(){
-  const e=document.elementFromPoint(cx,cy);
+  const e=ptrOn?document.elementFromPoint(cx,cy):null;
   const c=e&&e.closest?e.closest('.card'):null;
   if(c!==hov){if(hov)hov.classList.remove('hov');hov=c;if(c)c.classList.add('hov')}
 }
+function setPtr(on){ptrOn=on;cur.style.display=(on&&running)?'block':'none';hover();msg(on?'🎯 البوينتر ظاهر':'البوينتر اتخفى')}
 function click(){
-  const q=hist.length?hist[0]:{x:cx,y:cy};
-  const e=document.elementFromPoint(q.x,q.y);
-  if(e&&e.tagName!=='BUTTON'&&e.tagName!=='INPUT'){e.click();msg('👆 ضغط')}
+  const e=document.elementFromPoint(cx,cy);
+  if(e&&e.tagName!=='BUTTON'&&e.tagName!=='INPUT'){e.click();msg('🤏 ضغط')}
 }
-function handle(l){
-  const gest=classify(l);
+function act(g){
+  if(g==='pinch')click();
+  else if(g==='fist'){if(!back())msg('✊ رجوع')}
+  else if(g==='rock'){back();list.scrollTo({top:0,behavior:'smooth'});msg('🏠 هوم')}
+  else if(g==='pray'){$('lock').classList.add('on')}
+  else if(g==='heart')setPtr(!ptrOn);
+}
+function handle(ls){
+  const l=ls[0];
+  let two=ls.length>1?classify2(ls[0],ls[1]):null;
+  const gest=two||classify(l);
   if(gest===gcand)gc++;else{gcand=gest;gc=1}
   const prev=gs;
   if(gc>=3)gs=gest;
   $('g').textContent=NAMES[gs]||'—';
   const p=l[9],now=performance.now();
   const nx=Math.min(1,Math.max(0,((1-p.x)-0.15)/0.7)),ny=Math.min(1,Math.max(0,(p.y-0.15)/0.7));
-  cx+=(nx*innerWidth-cx)*0.35;cy+=(ny*innerHeight-cy)*0.35;
+  if(gs!=='pinch'||prev!=='pinch'){cx+=(nx*innerWidth-cx)*0.35;cy+=(ny*innerHeight-cy)*0.35}
   cur.style.transform=`translate(${cx}px,${cy}px)`;
-  cur.classList.toggle('fist',gs==='fist');
-  hist.push({x:cx,y:cy,t:now});
-  while(hist.length&&now-hist[0].t>400)hist.shift();
+  cur.classList.toggle('fist',gs==='pinch');
   hover();
-  if(gs==='open'&&py!==null){
-    const dy=py-p.y;
-    if(Math.abs(dy)>0.004)list.scrollTop+=dy*innerHeight*SENS()*1.6;
-  }
-  py=p.y;
-  if(gs!==prev&&now-lastAct>700){
-    if(gs==='fist'&&prev==='open'){lastAct=now;click()}
-    else if(gs==='victory'){lastAct=now;if(!back())msg('↩ رجوع')}
-  }
+  if(gs==='down')list.scrollTop+=innerHeight*0.02*SENS()*2;
+  if(gs==='up')list.scrollTop-=innerHeight*0.02*SENS()*2;
+  if(gs!==prev&&now-lastAct>700&&['pinch','fist','rock','pray','heart'].includes(gs)){lastAct=now;act(gs)}
 }
 function loop(){
   if(!running)return;
@@ -179,10 +200,10 @@ function loop(){
   if(v.readyState>=2&&v.currentTime!==lastT){
     lastT=v.currentTime;
     let res=null;try{res=hl.detectForVideo(v,performance.now())}catch(e){}
-    const l=res&&res.landmarks&&res.landmarks[0];
-    draw(l);
-    if(l)handle(l);
-    else{gcand='none';gs='none';gc=0;py=null;$('g').textContent='مفيش إيد';cur.classList.remove('fist')}
+    const ls=res&&res.landmarks&&res.landmarks.length?res.landmarks:null;
+    draw(ls);
+    if(ls)handle(ls);
+    else{gcand='none';gs='none';gc=0;$('g').textContent='مفيش إيد';cur.classList.remove('fist')}
   }
   requestAnimationFrame(loop);
 }
@@ -192,14 +213,14 @@ async function startDemo(){
     if(!hl){
       MP=await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');
       const fs=await MP.FilesetResolver.forVisionTasks(WASM);
-      try{hl=await MP.HandLandmarker.createFromOptions(fs,{baseOptions:{modelAssetPath:MODEL,delegate:'GPU'},runningMode:'VIDEO',numHands:1})}
-      catch(e){hl=await MP.HandLandmarker.createFromOptions(fs,{baseOptions:{modelAssetPath:MODEL,delegate:'CPU'},runningMode:'VIDEO',numHands:1})}
+      try{hl=await MP.HandLandmarker.createFromOptions(fs,{baseOptions:{modelAssetPath:MODEL,delegate:'GPU'},runningMode:'VIDEO',numHands:2})}
+      catch(e){hl=await MP.HandLandmarker.createFromOptions(fs,{baseOptions:{modelAssetPath:MODEL,delegate:'CPU'},runningMode:'VIDEO',numHands:2})}
     }
     stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:640,height:480},audio:false});
     const v=$('v');v.srcObject=stream;await v.play();
     cv.width=v.videoWidth||640;cv.height=v.videoHeight||480;
-    $('cam').classList.add('on');cur.style.display='block';
-    running=true;lastT=-1;
+    $('cam').classList.add('on');
+    running=true;lastT=-1;cur.style.display=ptrOn?'block':'none';
     $('dgo').textContent='إيقاف';$('dgo').classList.add('off');$('dgo').disabled=false;
     requestAnimationFrame(loop);
   }catch(e){
