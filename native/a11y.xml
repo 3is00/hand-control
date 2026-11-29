@@ -1,0 +1,4 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name='a11y_desc'>Lets Hand Control perform swipes, taps and Back from hand gestures seen by the front camera.</string>
+</resources>
