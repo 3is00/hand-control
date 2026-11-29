@@ -19,12 +19,27 @@ import com.getcapacitor.annotation.PermissionCallback;
 )
 public class HandControlPlugin extends Plugin {
 
+    private static HandControlPlugin instance;
+
+    @Override
+    public void load() {
+        instance = this;
+    }
+
+    public static void emit(JSObject data) {
+        HandControlPlugin p = instance;
+        if (p != null) {
+            p.notifyListeners("frame", data);
+        }
+    }
+
     @PluginMethod
     public void status(PluginCall call) {
         JSObject o = new JSObject();
         o.put("accessibility", GestureAccessibilityService.inst != null);
         o.put("camera", getPermissionState("camera") == PermissionState.GRANTED);
         o.put("running", HandService.running);
+        o.put("control", HandService.control);
         call.resolve(o);
     }
 
@@ -55,10 +70,6 @@ public class HandControlPlugin extends Plugin {
     }
 
     private void doStart(PluginCall call) {
-        if (GestureAccessibilityService.inst == null) {
-            call.reject("accessibility_off");
-            return;
-        }
         Intent i = new Intent(getContext(), HandService.class);
         ContextCompat.startForegroundService(getContext(), i);
         call.resolve();
@@ -71,9 +82,19 @@ public class HandControlPlugin extends Plugin {
     }
 
     @PluginMethod
-    public void setSensitivity(PluginCall call) {
-        Float v = call.getFloat("value", 1f);
-        HandService.sens = v == null ? 1f : v;
+    public void setConfig(PluginCall call) {
+        if (call.hasOption("swipe")) {
+            HandService.sens = call.getFloat("swipe", 1f);
+        }
+        if (call.hasOption("pointer")) {
+            HandService.pspeed = call.getFloat("pointer", 1f);
+        }
+        if (call.hasOption("control")) {
+            HandService.control = call.getBoolean("control", true);
+        }
+        if (call.hasOption("preview")) {
+            HandService.preview = call.getBoolean("preview", true);
+        }
         call.resolve();
     }
 }
