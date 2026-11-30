@@ -12,6 +12,8 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
+import java.util.HashMap;
+import java.util.Iterator;
 
 @CapacitorPlugin(
     name = "HandControl",
@@ -40,6 +42,7 @@ public class HandControlPlugin extends Plugin {
         o.put("camera", getPermissionState("camera") == PermissionState.GRANTED);
         o.put("running", HandService.running);
         o.put("control", HandService.control);
+        o.put("pip", GestureAccessibilityService.pipWanted);
         call.resolve(o);
     }
 
@@ -94,6 +97,44 @@ public class HandControlPlugin extends Plugin {
         }
         if (call.hasOption("preview")) {
             HandService.preview = call.getBoolean("preview", true);
+        }
+        if (call.hasOption("pip")) {
+            boolean on = call.getBoolean("pip", true);
+            GestureAccessibilityService.pipWanted = on;
+            GestureAccessibilityService s = GestureAccessibilityService.inst;
+            if (!on && s != null) {
+                s.hidePip();
+            }
+        }
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void setMap(PluginCall call) {
+        JSObject m = call.getObject("map");
+        if (m != null) {
+            HashMap<String, String> h = new HashMap<>();
+            Iterator<String> it = m.keys();
+            while (it.hasNext()) {
+                String k = it.next();
+                h.put(k, m.optString(k, "none"));
+            }
+            HandService.map = h;
+        }
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void setLabels(PluginCall call) {
+        JSObject m = call.getObject("labels");
+        if (m != null) {
+            HashMap<String, String> h = new HashMap<>();
+            Iterator<String> it = m.keys();
+            while (it.hasNext()) {
+                String k = it.next();
+                h.put(k, m.optString(k, k));
+            }
+            HandService.labels = h;
         }
         call.resolve();
     }
