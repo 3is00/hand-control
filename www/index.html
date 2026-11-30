@@ -59,7 +59,7 @@ summary{font-weight:800;font-size:15px}
   <div class='row'><span>الحركة</span><b id='nG'>—</b></div>
   <div class='row'><span>هتعمل</span><b id='nW'>—</b></div>
   <div class='row'><span>آخر تنفيذ</span><b id='nA'>—</b></div>
-  <div class='row'><span>السرعة</span><b id='nS'>—</b></div>
+  <div class='row'><span>الأداء</span><b id='nS'>—</b></div>
   <div class='hold'><i id='hd'></i></div>
 </div>
 
@@ -83,6 +83,7 @@ summary{font-weight:800;font-size:15px}
 </div>
 
 <div class='box'>
+  <label>سرعة الاستجابة: <b id='rsT'>متوازن</b> (سريع = أسرع بس أقل ثباتًا)<input id='rs' type='range' min='1' max='3' value='2'></label>
   <label>حساسية السحب (أعلى = أسهل)<input id='sw' type='range' min='5' max='25' value='10'></label>
   <label>سرعة المؤشر (أعلى = حركة أصغر لإيدك)<input id='pt' type='range' min='5' max='25' value='10'></label>
 </div>
@@ -150,6 +151,7 @@ const ACT=[
 ];
 const DEF={move_up:'swipe_up',move_down:'swipe_down',move_left:'swipe_left',move_right:'swipe_right',point_up:'pointer',point_down:'pointer',point_left:'pointer',point_right:'pointer',pinch:'click',fist:'tap_center',victory:'back',three:'home',rock:'recents',call:'lock',thumb_up:'volume_up',thumb_down:'volume_down',ok:'play_pause',vulcan:'notifications'};
 GEST.forEach(g=>{if(!(g[0] in DEF))DEF[g[0]]='none'});
+const RS=['سريع','متوازن','ثابت'];
 
 const CON=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
 const TIPS=[4,8,12,16,20];
@@ -162,9 +164,10 @@ const load=(k,def)=>{try{const v=JSON.parse(localStorage.getItem(k));return v===
 const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 
 let MAP=Object.assign({},DEF,load('hc_map',{}));
-const CFG=Object.assign({sw:10,pt:10,ctl:true,pip:true},load('hc_cfg',{}));
+const CFG=Object.assign({sw:10,pt:10,rs:2,ctl:true,pip:true},load('hc_cfg',{}));
 let ctl=CFG.ctl,pipOn=CFG.pip,showNums=false,last=null;
-$('sw').value=CFG.sw;$('pt').value=CFG.pt;
+$('sw').value=CFG.sw;$('pt').value=CFG.pt;$('rs').value=CFG.rs;
+$('rsT').textContent=RS[CFG.rs-1]||RS[1];
 
 const cv=$('c'),g2=cv.getContext('2d'),im=new Image();
 
@@ -180,9 +183,9 @@ function pushCfg(){
   if(!HC)return;
   HC.setMap({map:MAP}).catch(()=>{});
   HC.setLabels({labels:labels()}).catch(()=>{});
-  HC.setConfig({swipe:+$('sw').value/10,pointer:+$('pt').value/10,control:ctl,preview:!document.hidden,pip:pipOn}).catch(()=>{});
+  HC.setConfig({swipe:+$('sw').value/10,pointer:+$('pt').value/10,speed:+$('rs').value,control:ctl,preview:!document.hidden,pip:pipOn}).catch(()=>{});
 }
-function saveCfg(){store('hc_cfg',{sw:+$('sw').value,pt:+$('pt').value,ctl:ctl,pip:pipOn})}
+function saveCfg(){store('hc_cfg',{sw:+$('sw').value,pt:+$('pt').value,rs:+$('rs').value,ctl:ctl,pip:pipOn})}
 
 function renderList(){
   $('gl').innerHTML=GEST.map(g=>{
@@ -234,7 +237,7 @@ function info(d){
   $('nW').textContent=(w&&w!=='none')?(AN[w]||w):'—';
   document.querySelectorAll('#fing span').forEach((s,i)=>s.classList.toggle('on',!!(d.f&&d.f[i])));
   $('nA').textContent=d.act?(AN[d.act]||d.act):'—';
-  $('nS').textContent=d.fps+' إطار/ث';
+  $('nS').textContent=d.fps+' إطار/ث · '+(d.ms||0)+' مللي';
   $('hd').style.width=Math.round((d.hold||0)*100)+'%';
   $('ph').style.display='none';
   $('badge').textContent=d.ctl?'التنفيذ شغّال':'معاينة بس';
@@ -299,6 +302,7 @@ $('bC').onclick=()=>{ctl=!ctl;saveCfg();paintBtns();pushCfg()};
 $('bP').onclick=()=>{pipOn=!pipOn;saveCfg();paintBtns();pushCfg()};
 $('bN').onclick=()=>{showNums=!showNums;$('bN').classList.toggle('off',!showNums)};
 $('bR').onclick=()=>{MAP=Object.assign({},DEF);store('hc_map',MAP);renderList();pushCfg();msg('رجعت الحركات للافتراضي')};
+$('rs').oninput=()=>{$('rsT').textContent=RS[+$('rs').value-1];saveCfg();pushCfg()};
 $('sw').oninput=()=>{saveCfg();pushCfg()};
 $('pt').oninput=()=>{saveCfg();pushCfg()};
 document.addEventListener('visibilitychange',()=>{pushCfg();if(!document.hidden)refresh()});
