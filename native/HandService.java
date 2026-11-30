@@ -6,11 +6,15 @@ import android.app.NotificationManager;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
 import android.graphics.Bitmap;
+import android.graphics.Canvas;
 import android.graphics.Matrix;
+import android.graphics.Paint;
+import android.media.AudioManager;
 import android.os.Build;
 import android.os.SystemClock;
 import android.util.Base64;
 import android.util.DisplayMetrics;
+import android.view.KeyEvent;
 import androidx.camera.core.CameraSelector;
 import androidx.camera.core.ImageAnalysis;
 import androidx.camera.core.ImageProxy;
@@ -29,6 +33,7 @@ import com.google.mediapipe.tasks.vision.handlandmarker.HandLandmarker;
 import com.google.mediapipe.tasks.vision.handlandmarker.HandLandmarkerResult;
 import java.io.ByteArrayOutputStream;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -40,18 +45,33 @@ public class HandService extends LifecycleService {
     public static volatile float pspeed = 1f;
     public static volatile boolean control = true;
     public static volatile boolean preview = true;
+    public static volatile HashMap<String, String> map = defaultMap();
+    public static volatile HashMap<String, String> labels = new HashMap<>();
+
+    private static final int[][] CON = {
+            {0, 1}, {1, 2}, {2, 3}, {3, 4}, {0, 5}, {5, 6}, {6, 7}, {7, 8}, {5, 9}, {9, 10}, {10, 11},
+            {11, 12}, {9, 13}, {13, 14}, {14, 15}, {15, 16}, {13, 17}, {17, 18}, {18, 19}, {19, 20}, {0, 17}
+    };
 
     private HandLandmarker hl;
     private ExecutorService ex;
     private ProcessCameraProvider provider;
 
+    // smoothed landmarks (x, y, z per point) and frame size
+    private final float[] sm = new float[63];
+    private boolean smInit = false;
+    private int W = 1;
+    private int H = 1;
+
     private final boolean[] fs = new boolean[5];
-    private String gcand = "none";
+    private boolean pinchOn = false;
+    private final String[] win = {"none", "none", "none", "none", "none"};
+    private int wi = 0;
     private String gs = "none";
-    private int gc = 0;
     private long gsSince = 0;
     private boolean fired = false;
-    private boolean clickReady = false;
+    private long nextRepeat = 0;
+
     private long lastSwipe = 0;
     private long lastAct = 0;
     private long lastSent = 0;
@@ -61,14 +81,50 @@ public class HandService extends LifecycleService {
     private long fpsT = 0;
     private int fpsN = 0;
     private int fps = 0;
+    private double lastPalm = 0;
     private float holdRatio = 0f;
     private String actText = "";
-    private float sx = -1f;
-    private float sy = -1f;
     private float cxp = -1f;
     private float cyp = -1f;
     private final ArrayList<float[]> hist = new ArrayList<>();
+    private final ArrayList<float[]> wh = new ArrayList<>();
     private final ArrayList<float[]> ptHist = new ArrayList<>();
+
+    private static HashMap<String, String> defaultMap() {
+        HashMap<String, String> h = new HashMap<>();
+        h.put("move_up", "swipe_up");
+        h.put("move_down", "swipe_down");
+        h.put("move_left", "swipe_left");
+        h.put("move_right", "swipe_right");
+        h.put("wave", "none");
+        h.put("point_up", "pointer");
+        h.put("point_down", "pointer");
+        h.put("point_left", "pointer");
+        h.put("point_right", "pointer");
+        h.put("pinch", "click");
+        h.put("fist", "tap_center");
+        h.put("victory", "back");
+        h.put("three", "home");
+        h.put("rock", "recents");
+        h.put("call", "lock");
+        h.put("thumb_up", "volume_up");
+        h.put("thumb_down", "volume_down");
+        h.put("ok", "play_pause");
+        h.put("vulcan", "notifications");
+        return h;
+    }
+
+    private String actOf(String g) {
+        HashMap<String, String> m = map;
+        String a = m.get(g);
+        return a == null ? "none" : a;
+    }
+
+    private String lab(String k) {
+        HashMap<String, String> m = labels;
+        String v = m.get(k);
+        return v == null ? k : v;
+    }
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
@@ -105,6 +161,9 @@ public class HandService extends LifecycleService {
                     .setBaseOptions(bo)
                     .setRunningMode(RunningMode.VIDEO)
                     .setNumHands(1)
+                    .setMinHandDetectionConfidence(0.4f)
+                    .setMinHandPresenceConfidence(0.4f)
+                    .setMinTrackingConfidence(0.4f)
                     .build();
             hl = HandLandmarker.createFromOptions(this, o);
         } catch (Exception e) {
@@ -145,7 +204,7 @@ public class HandService extends LifecycleService {
             if (l == null) {
                 reset(ts);
             } else {
-                handle(l, ts);
+                handle(l, ts, rb.getWidth(), rb.getHeight());
             }
             emitFrame(rb, l, ts);
         } catch (Exception e) {
@@ -156,205 +215,300 @@ public class HandService extends LifecycleService {
     }
 
     private void reset(long now) {
-        gcand = "none";
+        smInit = false;
         gs = "none";
-        gc = 0;
+        gsSince = now;
         fired = false;
-        clickReady = false;
         holdRatio = 0f;
+        lastPalm = 0;
+        pinchOn = false;
         for (int i = 0; i < 5; i++) {
             fs[i] = false;
+            win[i] = "none";
         }
         hist.clear();
-        sx = -1f;
-        sy = -1f;
+        wh.clear();
         GestureAccessibilityService s = GestureAccessibilityService.inst;
-        if (s != null && now - lastPointT > 700) {
+        if (s != null && cxp >= 0 && now - lastPointT > 1500) {
             s.hideCursor();
             cxp = -1f;
         }
     }
 
-    private double dist(List<NormalizedLandmark> l, int a, int b) {
-        return Math.max(1e-4, Math.hypot(l.get(a).x() - l.get(b).x(), l.get(a).y() - l.get(b).y()));
+    // ---------- geometry (pixel space, with depth) ----------
+
+    private void smooth(List<NormalizedLandmark> l) {
+        for (int i = 0; i < 21; i++) {
+            NormalizedLandmark p = l.get(i);
+            int o = i * 3;
+            if (!smInit) {
+                sm[o] = p.x();
+                sm[o + 1] = p.y();
+                sm[o + 2] = p.z();
+            } else {
+                sm[o] += (p.x() - sm[o]) * 0.6f;
+                sm[o + 1] += (p.y() - sm[o + 1]) * 0.6f;
+                sm[o + 2] += (p.z() - sm[o + 2]) * 0.6f;
+            }
+        }
+        smInit = true;
     }
 
-    private boolean state(boolean prev, double ratio, double hi, double lo) {
-        if (ratio > hi) return true;
-        if (ratio < lo) return false;
+    private double d(int a, int b) {
+        double dx = (sm[a * 3] - sm[b * 3]) * W;
+        double dy = (sm[a * 3 + 1] - sm[b * 3 + 1]) * H;
+        double dz = (sm[a * 3 + 2] - sm[b * 3 + 2]) * W;
+        return Math.sqrt(dx * dx + dy * dy + dz * dz);
+    }
+
+    private double straight(int mcp, int pip, int dip, int tip) {
+        double total = d(mcp, pip) + d(pip, dip) + d(dip, tip);
+        return d(mcp, tip) / Math.max(1e-6, total);
+    }
+
+    private boolean state(boolean prev, double v, double hi, double lo) {
+        if (v > hi) return true;
+        if (v < lo) return false;
         return prev;
     }
 
-    private String classify(List<NormalizedLandmark> l) {
+    private String classify(double palm) {
         boolean t = fs[0];
         boolean i = fs[1];
         boolean m = fs[2];
         boolean r = fs[3];
         boolean p = fs[4];
-        double palm = dist(l, 0, 9);
-        double pinchD = dist(l, 4, 8) / palm;
-        double idxRatio = dist(l, 8, 0) / dist(l, 5, 0);
-        if (!m && !r && !p && idxRatio > 1.25 && pinchD < 0.32) return "pinch";
-        if (i && m && r && p) return "open";
-        if (i && !m && !r && !p) return "point";
+        if (pinchOn) {
+            if (m && r && p) return "ok";
+            if (!m && !r && !p) return "pinch";
+        }
+        int n4 = (i ? 1 : 0) + (m ? 1 : 0) + (r ? 1 : 0) + (p ? 1 : 0);
+        if (n4 == 4) {
+            double gapMid = d(12, 16);
+            double gapSide = (d(8, 12) + d(16, 20)) / 2.0;
+            if (gapMid > 2.2 * Math.max(gapSide, 0.15 * palm)) return "vulcan";
+            if (d(8, 20) / Math.max(1e-6, d(5, 17)) > 1.6) return "splay";
+            return "open";
+        }
+        if (n4 == 0) {
+            if (t) {
+                double ty = (sm[4 * 3 + 1] - sm[2 * 3 + 1]) * H;
+                if (ty < -0.45 * palm) return "thumb_up";
+                if (ty > 0.45 * palm) return "thumb_down";
+            }
+            return "fist";
+        }
+        if (i && !m && !r && !p) {
+            double dx = (sm[8 * 3] - sm[5 * 3]) * W;
+            double dy = (sm[8 * 3 + 1] - sm[5 * 3 + 1]) * H;
+            if (Math.abs(dy) >= Math.abs(dx)) {
+                return dy < 0 ? "point_up" : "point_down";
+            }
+            return dx < 0 ? "point_left" : "point_right";
+        }
+        if (m && !i && !r && !p) return "middle";
         if (i && m && !r && !p) return "victory";
         if (i && m && r && !p) return "three";
-        if (t && p && !i && !m && !r) return "call";
+        if (t && i && p && !m && !r) return "love";
         if (i && p && !m && !r) return "rock";
-        if (!t && !i && !m && !r && !p) return "fist";
+        if (t && p && !i && !m && !r) return "call";
         return "other";
     }
 
-    private void handle(List<NormalizedLandmark> l, long now) {
-        fs[0] = state(fs[0], dist(l, 4, 17) / dist(l, 2, 17), 1.35, 1.15);
-        fs[1] = state(fs[1], dist(l, 8, 0) / dist(l, 5, 0), 1.42, 1.22);
-        fs[2] = state(fs[2], dist(l, 12, 0) / dist(l, 9, 0), 1.42, 1.22);
-        fs[3] = state(fs[3], dist(l, 16, 0) / dist(l, 13, 0), 1.42, 1.22);
-        fs[4] = state(fs[4], dist(l, 20, 0) / dist(l, 17, 0), 1.42, 1.22);
-
-        String g = classify(l);
-        if (g.equals(gcand)) {
-            gc++;
-        } else {
-            gcand = g;
-            gc = 1;
+    private void vote(String raw, long now) {
+        win[wi] = raw;
+        wi = (wi + 1) % 5;
+        String best = gs;
+        int bc = 0;
+        for (int a = 0; a < 5; a++) {
+            int n = 0;
+            for (int b = 0; b < 5; b++) {
+                if (win[a].equals(win[b])) n++;
+            }
+            if (n > bc) {
+                bc = n;
+                best = win[a];
+            }
         }
-        int need = (g.equals("point") || g.equals("pinch")) ? 2 : 3;
-        String prev = gs;
-        if (gc >= need) {
-            gs = g;
-        }
-        if (!gs.equals(prev)) {
+        if (bc >= 3 && !best.equals(gs)) {
+            gs = best;
             gsSince = now;
             fired = false;
-            clickReady = gs.equals("pinch") && prev.equals("point");
+            nextRepeat = 0;
         }
+    }
 
-        NormalizedLandmark pc = l.get(9);
-        if (sx < 0) {
-            sx = pc.x();
-            sy = pc.y();
-        } else {
-            sx += (pc.x() - sx) * 0.5f;
-            sy += (pc.y() - sy) * 0.5f;
+    private boolean wave() {
+        if (wh.size() < 8) return false;
+        int rev = 0;
+        int dir = 0;
+        float ext = wh.get(0)[1];
+        for (int k = 1; k < wh.size(); k++) {
+            float x = wh.get(k)[1];
+            float dx = x - ext;
+            if (dir >= 0 && dx < -0.05f) {
+                if (dir == 1) rev++;
+                dir = -1;
+                ext = x;
+            } else if (dir <= 0 && dx > 0.05f) {
+                if (dir == -1) rev++;
+                dir = 1;
+                ext = x;
+            } else if ((dir == 1 && x > ext) || (dir == -1 && x < ext)) {
+                ext = x;
+            }
         }
+        return rev >= 3;
+    }
+
+    private long holdFor(String a, long now) {
+        if (a.equals("click")) return (cxp >= 0 && now - lastPointT < 1500) ? 0 : 250;
+        if (a.equals("lock")) return 1000;
+        if (a.equals("volume_up") || a.equals("volume_down")) return 300;
+        return 450;
+    }
+
+    private boolean isRepeat(String a) {
+        return a.equals("volume_up") || a.equals("volume_down");
+    }
+
+    // ---------- main per-frame logic ----------
+
+    private void handle(List<NormalizedLandmark> l, long now, int w, int h) {
+        W = w;
+        H = h;
+        smooth(l);
+        double palm = Math.max(1e-6, d(0, 9));
+        lastPalm = palm;
+        fs[0] = state(fs[0], d(4, 5) / palm, 0.80, 0.55);
+        fs[1] = state(fs[1], straight(5, 6, 7, 8), 0.88, 0.72);
+        fs[2] = state(fs[2], straight(9, 10, 11, 12), 0.88, 0.72);
+        fs[3] = state(fs[3], straight(13, 14, 15, 16), 0.88, 0.72);
+        fs[4] = state(fs[4], straight(17, 18, 19, 20), 0.88, 0.72);
+        pinchOn = d(4, 8) / palm < (pinchOn ? 0.42 : 0.28);
+        vote(classify(palm), now);
 
         GestureAccessibilityService s = GestureAccessibilityService.inst;
         float tt = (float) (now - t0);
+        String a = actOf(gs);
 
-        // scroll / swipe with an open palm
-        if (gs.equals("open")) {
-            hist.add(new float[]{tt, sx, sy});
+        // motion gestures with an open palm: swipes and wave
+        if (gs.equals("open") || gs.equals("splay")) {
+            hist.add(new float[]{tt, sm[27], sm[28]});
             while (!hist.isEmpty() && tt - hist.get(0)[0] > 350) {
                 hist.remove(0);
             }
-            if (now - lastSwipe > 600 && hist.size() > 3) {
-                float[] a = hist.get(0);
-                float[] b = hist.get(hist.size() - 1);
-                float dx = b[1] - a[1];
-                float dy = b[2] - a[2];
-                float th = 0.10f / sens;
-                String code = null;
-                if (Math.abs(dy) >= Math.abs(dx) && Math.abs(dy) > th) {
-                    code = dy < 0 ? "swipe_up" : "swipe_down";
-                } else if (Math.abs(dx) > th) {
-                    code = dx > 0 ? "swipe_right" : "swipe_left";
+            wh.add(new float[]{tt, sm[27]});
+            while (!wh.isEmpty() && tt - wh.get(0)[0] > 1000) {
+                wh.remove(0);
+            }
+            if (now - lastSwipe > 600) {
+                String key = null;
+                if (wave()) {
+                    key = "wave";
+                } else if (hist.size() > 3) {
+                    float[] f0 = hist.get(0);
+                    float[] f1 = hist.get(hist.size() - 1);
+                    float dx = f1[1] - f0[1];
+                    float dy = f1[2] - f0[2];
+                    float th = 0.10f / sens;
+                    if (Math.abs(dy) >= Math.abs(dx) && Math.abs(dy) > th) {
+                        key = dy < 0 ? "move_up" : "move_down";
+                    } else if (Math.abs(dx) > th) {
+                        key = dx > 0 ? "move_right" : "move_left";
+                    }
                 }
-                if (code != null) {
+                if (key != null) {
                     lastSwipe = now;
                     hist.clear();
-                    act(code, 0f, 0f, now);
+                    wh.clear();
+                    String ma = actOf(key);
+                    if (!ma.equals("none") && !ma.equals("pointer")) {
+                        fire(ma, now);
+                    }
                 }
             }
         } else {
             hist.clear();
+            wh.clear();
         }
 
-        // pointer: index finger only; pinch = click
-        boolean pointing = gs.equals("point") || gs.equals("pinch");
-        if (pointing) {
+        // pointer
+        if (a.equals("pointer")) {
             lastPointT = now;
-            if (gs.equals("point")) {
-                DisplayMetrics dm = getResources().getDisplayMetrics();
-                float range = Math.max(0.3f, Math.min(1f, 0.7f / pspeed));
-                NormalizedLandmark tip = l.get(8);
-                float nx = Math.min(1f, Math.max(0f, (tip.x() - 0.5f) / range + 0.5f));
-                float ny = Math.min(1f, Math.max(0f, (tip.y() - 0.45f) / range + 0.5f));
-                float txp = nx * dm.widthPixels;
-                float typ = ny * dm.heightPixels;
-                if (cxp < 0) {
-                    cxp = txp;
-                    cyp = typ;
-                } else {
-                    cxp += (txp - cxp) * 0.4f;
-                    cyp += (typ - cyp) * 0.4f;
-                }
-                ptHist.add(new float[]{tt, cxp, cyp});
-                while (!ptHist.isEmpty() && tt - ptHist.get(0)[0] > 700) {
-                    ptHist.remove(0);
-                }
+            int pi = fs[1] ? 8 : 9;
+            DisplayMetrics dm = getResources().getDisplayMetrics();
+            float range = Math.max(0.3f, Math.min(1f, 0.7f / pspeed));
+            float nx = Math.min(1f, Math.max(0f, (sm[pi * 3] - 0.5f) / range + 0.5f));
+            float ny = Math.min(1f, Math.max(0f, (sm[pi * 3 + 1] - 0.45f) / range + 0.5f));
+            float txp = nx * dm.widthPixels;
+            float typ = ny * dm.heightPixels;
+            if (cxp < 0) {
+                cxp = txp;
+                cyp = typ;
+            } else {
+                cxp += (txp - cxp) * 0.4f;
+                cyp += (typ - cyp) * 0.4f;
             }
-            if (control && s != null && cxp >= 0) {
-                s.showCursor(cxp, cyp, gs.equals("pinch"));
+            ptHist.add(new float[]{tt, cxp, cyp});
+            while (!ptHist.isEmpty() && tt - ptHist.get(0)[0] > 700) {
+                ptHist.remove(0);
             }
-            if (gs.equals("pinch") && clickReady && !fired && cxp >= 0) {
-                fired = true;
-                float px = cxp;
-                float py = cyp;
-                for (float[] e : ptHist) {
-                    if (tt - e[0] >= 200) {
-                        px = e[1];
-                        py = e[2];
-                    }
-                }
-                act("click", px, py, now);
+            if (control && s != null) {
+                s.showCursor(cxp, cyp, false);
             }
-        } else if (s != null && now - lastPointT > 700) {
-            s.hideCursor();
+        } else if (a.equals("click") && cxp >= 0 && now - lastPointT < 1500) {
+            if (control && s != null) {
+                s.showCursor(cxp, cyp, true);
+            }
+        } else if (cxp >= 0 && now - lastPointT >= 1500) {
+            if (s != null) {
+                s.hideCursor();
+            }
             cxp = -1f;
         }
 
-        // one-shot gestures that need a short hold
+        // one-shot / repeating gestures
         long held = now - gsSince;
-        holdRatio = gs.equals("call") ? Math.min(1f, held / 1000f) : 0f;
-        if (!fired && now - lastAct > 600) {
-            String code = null;
-            switch (gs) {
-                case "fist":
-                    if (held >= 300) code = "tap";
-                    break;
-                case "victory":
-                    if (held >= 450) code = "back";
-                    break;
-                case "three":
-                    if (held >= 450) code = "home";
-                    break;
-                case "rock":
-                    if (held >= 450) code = "recents";
-                    break;
-                case "call":
-                    if (held >= 1000) code = "lock";
-                    break;
-                default:
-                    break;
-            }
-            if (code != null) {
-                fired = true;
-                act(code, 0f, 0f, now);
+        holdRatio = a.equals("lock") ? Math.min(1f, held / 1000f) : 0f;
+        if (!a.equals("none") && !a.equals("pointer")) {
+            if (!fired) {
+                if (held >= holdFor(a, now) && now - lastAct > 450) {
+                    fired = true;
+                    fire(a, now);
+                    nextRepeat = now + 700;
+                }
+            } else if (isRepeat(a) && now >= nextRepeat) {
+                fire(a, now);
+                nextRepeat = now + 700;
             }
         }
     }
 
-    private void act(String code, float x, float y, long now) {
+    private void fire(String a, long now) {
         lastAct = now;
-        actText = code;
+        actText = a;
         actAt = now;
+        if (!control) return;
         GestureAccessibilityService s = GestureAccessibilityService.inst;
-        if (!control || s == null) return;
         DisplayMetrics dm = getResources().getDisplayMetrics();
         float w = dm.widthPixels;
         float h = dm.heightPixels;
-        switch (code) {
+        switch (a) {
+            case "volume_up":
+                vol(AudioManager.ADJUST_RAISE);
+                return;
+            case "volume_down":
+                vol(AudioManager.ADJUST_LOWER);
+                return;
+            case "play_pause":
+                media();
+                return;
+            default:
+                break;
+        }
+        if (s == null) return;
+        switch (a) {
             case "swipe_up":
                 s.swipe(w / 2f, h * 0.7f, w / 2f, h * 0.3f, 250);
                 break;
@@ -367,12 +521,29 @@ public class HandService extends LifecycleService {
             case "swipe_right":
                 s.swipe(w * 0.25f, h / 2f, w * 0.75f, h / 2f, 250);
                 break;
-            case "tap":
+            case "tap_center":
                 s.tap(w / 2f, h / 2f);
                 break;
-            case "click":
-                s.tap(x, y);
+            case "double_tap_center":
+                s.doubleTap(w / 2f, h / 2f);
                 break;
+            case "click": {
+                float px = w / 2f;
+                float py = h / 2f;
+                if (cxp >= 0 && now - lastPointT < 1500) {
+                    px = cxp;
+                    py = cyp;
+                    float tt = (float) (now - t0);
+                    for (float[] e : ptHist) {
+                        if (tt - e[0] >= 200) {
+                            px = e[1];
+                            py = e[2];
+                        }
+                    }
+                }
+                s.tap(px, py);
+                break;
+            }
             case "back":
                 s.back();
                 break;
@@ -382,11 +553,61 @@ public class HandService extends LifecycleService {
             case "recents":
                 s.recents();
                 break;
+            case "notifications":
+                s.notifications();
+                break;
+            case "quick_settings":
+                s.quickSettings();
+                break;
+            case "screenshot":
+                s.screenshot();
+                break;
             case "lock":
                 s.lock();
                 break;
             default:
                 break;
+        }
+    }
+
+    private void vol(int dir) {
+        try {
+            AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
+            am.adjustStreamVolume(AudioManager.STREAM_MUSIC, dir, AudioManager.FLAG_SHOW_UI);
+        } catch (Exception e) {
+            // ignore
+        }
+    }
+
+    private void media() {
+        try {
+            AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
+            long t = SystemClock.uptimeMillis();
+            am.dispatchMediaKeyEvent(new KeyEvent(t, t, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, 0));
+            am.dispatchMediaKeyEvent(new KeyEvent(t, t, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, 0));
+        } catch (Exception e) {
+            // ignore
+        }
+    }
+
+    // ---------- preview + floating window ----------
+
+    private void drawSkeleton(Bitmap b, List<NormalizedLandmark> l) {
+        if (l == null) return;
+        Canvas c = new Canvas(b);
+        float bw = b.getWidth();
+        float bh = b.getHeight();
+        Paint lp = new Paint(Paint.ANTI_ALIAS_FLAG);
+        lp.setColor(0xFF34D399);
+        lp.setStrokeWidth(3f);
+        for (int[] e : CON) {
+            c.drawLine(l.get(e[0]).x() * bw, l.get(e[0]).y() * bh, l.get(e[1]).x() * bw, l.get(e[1]).y() * bh, lp);
+        }
+        Paint pt = new Paint(Paint.ANTI_ALIAS_FLAG);
+        for (int i = 0; i < 21; i++) {
+            boolean tip = i == 4 || i == 8 || i == 12 || i == 16 || i == 20;
+            pt.setColor(tip ? 0xFF7DF5FF : 0xFFFFFFFF);
+            c.drawCircle(l.get(i).x() * bw, l.get(i).y() * bh, tip ? 5f : 3f, pt);
         }
     }
 
@@ -397,40 +618,56 @@ public class HandService extends LifecycleService {
             fpsN = 0;
             fpsT = now;
         }
-        if (!preview || now - lastSent < 90) return;
+        GestureAccessibilityService s = GestureAccessibilityService.inst;
+        boolean pipOn = s != null && GestureAccessibilityService.pipWanted;
+        if (!(preview || pipOn) || now - lastSent < 90) return;
         lastSent = now;
         try {
             int w = 240;
             int h = Math.max(1, rb.getHeight() * w / rb.getWidth());
-            Bitmap sm = Bitmap.createScaledBitmap(rb, w, h, true);
-            ByteArrayOutputStream bos = new ByteArrayOutputStream();
-            sm.compress(Bitmap.CompressFormat.JPEG, 55, bos);
-            JSObject o = new JSObject();
-            o.put("img", Base64.encodeToString(bos.toByteArray(), Base64.NO_WRAP));
-            JSArray lm = new JSArray();
-            JSArray f = new JSArray();
-            int n = 0;
-            if (l != null) {
-                for (NormalizedLandmark p : l) {
-                    JSArray a = new JSArray();
-                    a.put((double) p.x());
-                    a.put((double) p.y());
-                    lm.put(a);
+            Bitmap sm2 = Bitmap.createScaledBitmap(rb, w, h, true);
+            String g = l == null ? "none" : gs;
+            String a = actOf(g);
+            if (pipOn) {
+                Bitmap pb = sm2.copy(Bitmap.Config.ARGB_8888, true);
+                drawSkeleton(pb, l);
+                String txt = lab(g);
+                if (!a.equals("none")) {
+                    txt = txt + "  >  " + lab(a);
                 }
-                for (boolean b : fs) {
-                    f.put(b);
-                    if (b) n++;
-                }
+                s.updatePip(pb, txt);
             }
-            o.put("lm", lm);
-            o.put("f", f);
-            o.put("n", n);
-            o.put("g", l == null ? "none" : gs);
-            o.put("fps", fps);
-            o.put("act", now - actAt < 1500 ? actText : "");
-            o.put("hold", (double) holdRatio);
-            o.put("ctl", control && GestureAccessibilityService.inst != null);
-            HandControlPlugin.emit(o);
+            if (preview) {
+                ByteArrayOutputStream bos = new ByteArrayOutputStream();
+                sm2.compress(Bitmap.CompressFormat.JPEG, 55, bos);
+                JSObject o = new JSObject();
+                o.put("img", Base64.encodeToString(bos.toByteArray(), Base64.NO_WRAP));
+                JSArray lm = new JSArray();
+                JSArray f = new JSArray();
+                int n = 0;
+                if (l != null) {
+                    for (NormalizedLandmark p : l) {
+                        JSArray pa = new JSArray();
+                        pa.put((double) p.x());
+                        pa.put((double) p.y());
+                        lm.put(pa);
+                    }
+                    for (boolean b : fs) {
+                        f.put(b);
+                        if (b) n++;
+                    }
+                }
+                o.put("lm", lm);
+                o.put("f", f);
+                o.put("n", n);
+                o.put("g", g);
+                o.put("fps", fps);
+                o.put("size", l == null ? 0.0 : lastPalm / Math.max(1, rb.getHeight()));
+                o.put("act", now - actAt < 1500 ? actText : "");
+                o.put("hold", (double) holdRatio);
+                o.put("ctl", control && s != null);
+                HandControlPlugin.emit(o);
+            }
         } catch (Exception e) {
             // ignore
         }
@@ -451,7 +688,10 @@ public class HandService extends LifecycleService {
             // ignore
         }
         GestureAccessibilityService s = GestureAccessibilityService.inst;
-        if (s != null) s.hideCursor();
+        if (s != null) {
+            s.hideCursor();
+            s.hidePip();
+        }
         super.onDestroy();
     }
 }
