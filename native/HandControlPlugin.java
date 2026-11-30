@@ -92,6 +92,9 @@ public class HandControlPlugin extends Plugin {
         if (call.hasOption("pointer")) {
             HandService.pspeed = call.getFloat("pointer", 1f);
         }
+        if (call.hasOption("speed")) {
+            HandService.speed = call.getInt("speed", 2);
+        }
         if (call.hasOption("control")) {
             HandService.control = call.getBoolean("control", true);
         }
