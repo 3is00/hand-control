@@ -14,6 +14,7 @@ import android.os.Build;
 import android.os.SystemClock;
 import android.util.Base64;
 import android.util.DisplayMetrics;
+import android.util.Size;
 import android.view.KeyEvent;
 import androidx.camera.core.CameraSelector;
 import androidx.camera.core.ImageAnalysis;
@@ -32,6 +33,7 @@ import com.google.mediapipe.tasks.vision.core.RunningMode;
 import com.google.mediapipe.tasks.vision.handlandmarker.HandLandmarker;
 import com.google.mediapipe.tasks.vision.handlandmarker.HandLandmarkerResult;
 import java.io.ByteArrayOutputStream;
+import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -45,8 +47,16 @@ public class HandService extends LifecycleService {
     public static volatile float pspeed = 1f;
     public static volatile boolean control = true;
     public static volatile boolean preview = true;
+    public static volatile int speed = 2;
     public static volatile HashMap<String, String> map = defaultMap();
     public static volatile HashMap<String, String> labels = new HashMap<>();
+
+    // response profiles: 1 = fast, 2 = balanced, 3 = stable
+    private static final int[] WN = {3, 5, 6};
+    private static final int[] NEED = {2, 3, 4};
+    private static final float[] MULT = {0.6f, 1.0f, 1.4f};
+    private static final float[] SWIN = {250f, 300f, 400f};
+    private static final float[] LAL = {0.8f, 0.65f, 0.5f};
 
     private static final int[][] CON = {
             {0, 1}, {1, 2}, {2, 3}, {3, 4}, {0, 5}, {5, 6}, {6, 7}, {7, 8}, {5, 9}, {9, 10}, {10, 11},
@@ -55,7 +65,18 @@ public class HandService extends LifecycleService {
 
     private HandLandmarker hl;
     private ExecutorService ex;
+    private ExecutorService px;
     private ProcessCameraProvider provider;
+    private volatile boolean destroyed = false;
+    private volatile boolean previewBusy = false;
+
+    // reusable frame buffers (avoid per-frame allocation)
+    private Bitmap buf;
+    private Bitmap rbuf;
+    private Canvas rcanvas;
+    private final Matrix mtx = new Matrix();
+    private long lastTs = 0;
+    private long procMs = 0;
 
     // smoothed landmarks (x, y, z per point) and frame size
     private final float[] sm = new float[63];
@@ -65,7 +86,7 @@ public class HandService extends LifecycleService {
 
     private final boolean[] fs = new boolean[5];
     private boolean pinchOn = false;
-    private final String[] win = {"none", "none", "none", "none", "none"};
+    private final String[] win = {"none", "none", "none", "none", "none", "none"};
     private int wi = 0;
     private String gs = "none";
     private long gsSince = 0;
@@ -114,6 +135,10 @@ public class HandService extends LifecycleService {
         return h;
     }
 
+    private int sp() {
+        return Math.max(1, Math.min(3, speed)) - 1;
+    }
+
     private String actOf(String g) {
         HashMap<String, String> m = map;
         String a = m.get(g);
@@ -155,29 +180,49 @@ public class HandService extends LifecycleService {
     }
 
     private void begin() {
-        try {
-            BaseOptions bo = BaseOptions.builder().setModelAssetPath("hand_landmarker.task").build();
-            HandLandmarker.HandLandmarkerOptions o = HandLandmarker.HandLandmarkerOptions.builder()
-                    .setBaseOptions(bo)
-                    .setRunningMode(RunningMode.VIDEO)
-                    .setNumHands(1)
-                    .setMinHandDetectionConfidence(0.4f)
-                    .setMinHandPresenceConfidence(0.4f)
-                    .setMinTrackingConfidence(0.4f)
-                    .build();
-            hl = HandLandmarker.createFromOptions(this, o);
-        } catch (Exception e) {
-            stopSelf();
-            return;
-        }
+        destroyed = false;
+        running = true;
         t0 = SystemClock.uptimeMillis();
         ex = Executors.newSingleThreadExecutor();
-        running = true;
+        px = Executors.newSingleThreadExecutor();
+        // load the model off the main thread so the app stays responsive
+        ex.execute(() -> {
+            try {
+                BaseOptions bo = BaseOptions.builder().setModelAssetPath("hand_landmarker.task").build();
+                HandLandmarker.HandLandmarkerOptions o = HandLandmarker.HandLandmarkerOptions.builder()
+                        .setBaseOptions(bo)
+                        .setRunningMode(RunningMode.VIDEO)
+                        .setNumHands(1)
+                        .setMinHandDetectionConfidence(0.4f)
+                        .setMinHandPresenceConfidence(0.4f)
+                        .setMinTrackingConfidence(0.4f)
+                        .build();
+                hl = HandLandmarker.createFromOptions(this, o);
+            } catch (Exception e) {
+                stopSelf();
+                return;
+            }
+            if (destroyed) {
+                try {
+                    hl.close();
+                } catch (Exception e) {
+                    // ignore
+                }
+                return;
+            }
+            ContextCompat.getMainExecutor(this).execute(this::bindCamera);
+        });
+    }
+
+    private void bindCamera() {
+        if (destroyed) return;
         final ListenableFuture<ProcessCameraProvider> f = ProcessCameraProvider.getInstance(this);
         f.addListener(() -> {
             try {
+                if (destroyed) return;
                 provider = f.get();
                 ImageAnalysis ia = new ImageAnalysis.Builder()
+                        .setTargetResolution(new Size(480, 640))
                         .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                         .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
                         .build();
@@ -191,22 +236,44 @@ public class HandService extends LifecycleService {
     }
 
     private void analyze(ImageProxy ip) {
+        long st = SystemClock.uptimeMillis();
         try {
-            Bitmap bmp = Bitmap.createBitmap(ip.getWidth(), ip.getHeight(), Bitmap.Config.ARGB_8888);
-            bmp.copyPixelsFromBuffer(ip.getPlanes()[0].getBuffer());
-            Matrix m = new Matrix();
-            m.postRotate(ip.getImageInfo().getRotationDegrees());
-            m.postScale(-1f, 1f, ip.getWidth() / 2f, ip.getHeight() / 2f);
-            Bitmap rb = Bitmap.createBitmap(bmp, 0, 0, bmp.getWidth(), bmp.getHeight(), m, true);
+            if (hl == null || destroyed) return;
+            int iw = ip.getWidth();
+            int ih = ip.getHeight();
+            int rot = ip.getImageInfo().getRotationDegrees();
+            boolean swap = rot == 90 || rot == 270;
+            int ow = swap ? ih : iw;
+            int oh = swap ? iw : ih;
+            if (buf == null || buf.getWidth() != iw || buf.getHeight() != ih) {
+                buf = Bitmap.createBitmap(iw, ih, Bitmap.Config.ARGB_8888);
+            }
+            if (rbuf == null || rbuf.getWidth() != ow || rbuf.getHeight() != oh) {
+                rbuf = Bitmap.createBitmap(ow, oh, Bitmap.Config.ARGB_8888);
+                rcanvas = new Canvas(rbuf);
+            }
+            ByteBuffer bb = ip.getPlanes()[0].getBuffer();
+            bb.rewind();
+            buf.copyPixelsFromBuffer(bb);
+            mtx.reset();
+            mtx.postTranslate(-iw / 2f, -ih / 2f);
+            mtx.postRotate(rot);
+            mtx.postScale(-1f, 1f);
+            mtx.postTranslate(ow / 2f, oh / 2f);
+            rcanvas.drawBitmap(buf, mtx, null);
+
             long ts = SystemClock.uptimeMillis();
-            HandLandmarkerResult r = hl.detectForVideo(new BitmapImageBuilder(rb).build(), ts);
+            if (ts <= lastTs) ts = lastTs + 1;
+            lastTs = ts;
+            HandLandmarkerResult r = hl.detectForVideo(new BitmapImageBuilder(rbuf).build(), ts);
             List<NormalizedLandmark> l = r.landmarks().isEmpty() ? null : r.landmarks().get(0);
             if (l == null) {
                 reset(ts);
             } else {
-                handle(l, ts, rb.getWidth(), rb.getHeight());
+                handle(l, ts, ow, oh);
             }
-            emitFrame(rb, l, ts);
+            procMs = SystemClock.uptimeMillis() - st;
+            emitFrame(rbuf, l, ts);
         } catch (Exception e) {
             // skip a bad frame
         } finally {
@@ -224,6 +291,8 @@ public class HandService extends LifecycleService {
         pinchOn = false;
         for (int i = 0; i < 5; i++) {
             fs[i] = false;
+        }
+        for (int i = 0; i < 6; i++) {
             win[i] = "none";
         }
         hist.clear();
@@ -238,6 +307,7 @@ public class HandService extends LifecycleService {
     // ---------- geometry (pixel space, with depth) ----------
 
     private void smooth(List<NormalizedLandmark> l) {
+        float al = LAL[sp()];
         for (int i = 0; i < 21; i++) {
             NormalizedLandmark p = l.get(i);
             int o = i * 3;
@@ -246,9 +316,9 @@ public class HandService extends LifecycleService {
                 sm[o + 1] = p.y();
                 sm[o + 2] = p.z();
             } else {
-                sm[o] += (p.x() - sm[o]) * 0.6f;
-                sm[o + 1] += (p.y() - sm[o + 1]) * 0.6f;
-                sm[o + 2] += (p.z() - sm[o + 2]) * 0.6f;
+                sm[o] += (p.x() - sm[o]) * al;
+                sm[o + 1] += (p.y() - sm[o + 1]) * al;
+                sm[o + 2] += (p.z() - sm[o + 2]) * al;
             }
         }
         smInit = true;
@@ -317,20 +387,27 @@ public class HandService extends LifecycleService {
 
     private void vote(String raw, long now) {
         win[wi] = raw;
-        wi = (wi + 1) % 5;
+        wi = (wi + 1) % 6;
+        int s = sp();
+        int wn = WN[s];
         String best = gs;
         int bc = 0;
-        for (int a = 0; a < 5; a++) {
+        for (int a = 0; a < wn; a++) {
+            String ca = win[(wi - 1 - a + 12) % 6];
             int n = 0;
-            for (int b = 0; b < 5; b++) {
-                if (win[a].equals(win[b])) n++;
+            for (int b = 0; b < wn; b++) {
+                if (ca.equals(win[(wi - 1 - b + 12) % 6])) n++;
             }
             if (n > bc) {
                 bc = n;
-                best = win[a];
+                best = ca;
             }
         }
-        if (bc >= 3 && !best.equals(gs)) {
+        int need = NEED[s];
+        if (best.equals("pinch") || best.startsWith("point")) {
+            need = Math.max(2, need - 1);
+        }
+        if (bc >= need && !best.equals(gs)) {
             gs = best;
             gsSince = now;
             fired = false;
@@ -362,10 +439,11 @@ public class HandService extends LifecycleService {
     }
 
     private long holdFor(String a, long now) {
-        if (a.equals("click")) return (cxp >= 0 && now - lastPointT < 1500) ? 0 : 250;
-        if (a.equals("lock")) return 1000;
-        if (a.equals("volume_up") || a.equals("volume_down")) return 300;
-        return 450;
+        float m = MULT[sp()];
+        if (a.equals("click")) return (cxp >= 0 && now - lastPointT < 1500) ? 0 : (long) (250 * m);
+        if (a.equals("lock")) return (long) (1000 * Math.max(1f, m));
+        if (a.equals("volume_up") || a.equals("volume_down")) return (long) (300 * m);
+        return (long) (450 * m);
     }
 
     private boolean isRepeat(String a) {
@@ -394,19 +472,20 @@ public class HandService extends LifecycleService {
 
         // motion gestures with an open palm: swipes and wave
         if (gs.equals("open") || gs.equals("splay")) {
+            float swin = SWIN[sp()];
             hist.add(new float[]{tt, sm[27], sm[28]});
-            while (!hist.isEmpty() && tt - hist.get(0)[0] > 350) {
+            while (!hist.isEmpty() && tt - hist.get(0)[0] > swin) {
                 hist.remove(0);
             }
             wh.add(new float[]{tt, sm[27]});
             while (!wh.isEmpty() && tt - wh.get(0)[0] > 1000) {
                 wh.remove(0);
             }
-            if (now - lastSwipe > 600) {
+            if (now - lastSwipe > 550) {
                 String key = null;
                 if (wave()) {
                     key = "wave";
-                } else if (hist.size() > 3) {
+                } else if (hist.size() > 2) {
                     float[] f0 = hist.get(0);
                     float[] f1 = hist.get(hist.size() - 1);
                     float dx = f1[1] - f0[1];
@@ -433,7 +512,7 @@ public class HandService extends LifecycleService {
             wh.clear();
         }
 
-        // pointer
+        // pointer (adaptive smoothing: steady when still, quick when moving)
         if (a.equals("pointer")) {
             lastPointT = now;
             int pi = fs[1] ? 8 : 9;
@@ -447,8 +526,10 @@ public class HandService extends LifecycleService {
                 cxp = txp;
                 cyp = typ;
             } else {
-                cxp += (txp - cxp) * 0.4f;
-                cyp += (typ - cyp) * 0.4f;
+                float dist = (float) Math.hypot(txp - cxp, typ - cyp);
+                float alpha = Math.min(0.9f, 0.2f + dist / (0.06f * dm.widthPixels));
+                cxp += (txp - cxp) * alpha;
+                cyp += (typ - cyp) * alpha;
             }
             ptHist.add(new float[]{tt, cxp, cyp});
             while (!ptHist.isEmpty() && tt - ptHist.get(0)[0] > 700) {
@@ -470,10 +551,10 @@ public class HandService extends LifecycleService {
 
         // one-shot / repeating gestures
         long held = now - gsSince;
-        holdRatio = a.equals("lock") ? Math.min(1f, held / 1000f) : 0f;
+        holdRatio = a.equals("lock") ? Math.min(1f, held / (float) holdFor("lock", now)) : 0f;
         if (!a.equals("none") && !a.equals("pointer")) {
             if (!fired) {
-                if (held >= holdFor(a, now) && now - lastAct > 450) {
+                if (held >= holdFor(a, now) && now - lastAct > 400) {
                     fired = true;
                     fire(a, now);
                     nextRepeat = now + 700;
@@ -510,16 +591,16 @@ public class HandService extends LifecycleService {
         if (s == null) return;
         switch (a) {
             case "swipe_up":
-                s.swipe(w / 2f, h * 0.7f, w / 2f, h * 0.3f, 250);
+                s.swipe(w / 2f, h * 0.7f, w / 2f, h * 0.3f, 180);
                 break;
             case "swipe_down":
-                s.swipe(w / 2f, h * 0.3f, w / 2f, h * 0.7f, 250);
+                s.swipe(w / 2f, h * 0.3f, w / 2f, h * 0.7f, 180);
                 break;
             case "swipe_left":
-                s.swipe(w * 0.75f, h / 2f, w * 0.25f, h / 2f, 250);
+                s.swipe(w * 0.75f, h / 2f, w * 0.25f, h / 2f, 180);
                 break;
             case "swipe_right":
-                s.swipe(w * 0.25f, h / 2f, w * 0.75f, h / 2f, 250);
+                s.swipe(w * 0.25f, h / 2f, w * 0.75f, h / 2f, 180);
                 break;
             case "tap_center":
                 s.tap(w / 2f, h / 2f);
@@ -590,9 +671,9 @@ public class HandService extends LifecycleService {
         }
     }
 
-    // ---------- preview + floating window ----------
+    // ---------- preview + floating window (encoded on a separate thread) ----------
 
-    private void drawSkeleton(Bitmap b, List<NormalizedLandmark> l) {
+    private static void drawSkeleton(Bitmap b, List<NormalizedLandmark> l) {
         if (l == null) return;
         Canvas c = new Canvas(b);
         float bw = b.getWidth();
@@ -618,75 +699,102 @@ public class HandService extends LifecycleService {
             fpsN = 0;
             fpsT = now;
         }
-        GestureAccessibilityService s = GestureAccessibilityService.inst;
-        boolean pipOn = s != null && GestureAccessibilityService.pipWanted;
-        if (!(preview || pipOn) || now - lastSent < 90) return;
+        final GestureAccessibilityService s = GestureAccessibilityService.inst;
+        final boolean pipOn = s != null && GestureAccessibilityService.pipWanted;
+        final boolean prev = preview;
+        if (!(prev || pipOn) || now - lastSent < 90 || previewBusy || px == null) return;
         lastSent = now;
+
+        final int w = 240;
+        final int h = Math.max(1, rb.getHeight() * w / rb.getWidth());
+        final Bitmap sm2 = Bitmap.createScaledBitmap(rb, w, h, true);
+        final String g = l == null ? "none" : gs;
+        final String a = actOf(g);
+        final boolean[] f = fs.clone();
+        final String act = now - actAt < 1500 ? actText : "";
+        final double size = l == null ? 0.0 : lastPalm / Math.max(1, rb.getHeight());
+        final double hold = holdRatio;
+        final int fp = fps;
+        final long pm = procMs;
+        final boolean ctl = control && s != null;
+        final List<NormalizedLandmark> lm = l;
+        previewBusy = true;
         try {
-            int w = 240;
-            int h = Math.max(1, rb.getHeight() * w / rb.getWidth());
-            Bitmap sm2 = Bitmap.createScaledBitmap(rb, w, h, true);
-            String g = l == null ? "none" : gs;
-            String a = actOf(g);
-            if (pipOn) {
-                Bitmap pb = sm2.copy(Bitmap.Config.ARGB_8888, true);
-                drawSkeleton(pb, l);
-                String txt = lab(g);
-                if (!a.equals("none")) {
-                    txt = txt + "  >  " + lab(a);
-                }
-                s.updatePip(pb, txt);
-            }
-            if (preview) {
-                ByteArrayOutputStream bos = new ByteArrayOutputStream();
-                sm2.compress(Bitmap.CompressFormat.JPEG, 55, bos);
-                JSObject o = new JSObject();
-                o.put("img", Base64.encodeToString(bos.toByteArray(), Base64.NO_WRAP));
-                JSArray lm = new JSArray();
-                JSArray f = new JSArray();
-                int n = 0;
-                if (l != null) {
-                    for (NormalizedLandmark p : l) {
-                        JSArray pa = new JSArray();
-                        pa.put((double) p.x());
-                        pa.put((double) p.y());
-                        lm.put(pa);
+            px.execute(() -> {
+                try {
+                    if (pipOn) {
+                        Bitmap pb = sm2.copy(Bitmap.Config.ARGB_8888, true);
+                        drawSkeleton(pb, lm);
+                        String txt = lab(g);
+                        if (!a.equals("none")) {
+                            txt = txt + "  >  " + lab(a);
+                        }
+                        s.updatePip(pb, txt);
                     }
-                    for (boolean b : fs) {
-                        f.put(b);
-                        if (b) n++;
+                    if (prev) {
+                        ByteArrayOutputStream bos = new ByteArrayOutputStream();
+                        sm2.compress(Bitmap.CompressFormat.JPEG, 55, bos);
+                        JSObject o = new JSObject();
+                        o.put("img", Base64.encodeToString(bos.toByteArray(), Base64.NO_WRAP));
+                        JSArray lmArr = new JSArray();
+                        JSArray fArr = new JSArray();
+                        int n = 0;
+                        if (lm != null) {
+                            for (NormalizedLandmark p : lm) {
+                                JSArray pa = new JSArray();
+                                pa.put((double) p.x());
+                                pa.put((double) p.y());
+                                lmArr.put(pa);
+                            }
+                            for (boolean b : f) {
+                                fArr.put(b);
+                                if (b) n++;
+                            }
+                        }
+                        o.put("lm", lmArr);
+                        o.put("f", fArr);
+                        o.put("n", n);
+                        o.put("g", g);
+                        o.put("fps", fp);
+                        o.put("ms", pm);
+                        o.put("size", size);
+                        o.put("act", act);
+                        o.put("hold", hold);
+                        o.put("ctl", ctl);
+                        HandControlPlugin.emit(o);
                     }
+                } catch (Exception e) {
+                    // ignore
+                } finally {
+                    previewBusy = false;
                 }
-                o.put("lm", lm);
-                o.put("f", f);
-                o.put("n", n);
-                o.put("g", g);
-                o.put("fps", fps);
-                o.put("size", l == null ? 0.0 : lastPalm / Math.max(1, rb.getHeight()));
-                o.put("act", now - actAt < 1500 ? actText : "");
-                o.put("hold", (double) holdRatio);
-                o.put("ctl", control && s != null);
-                HandControlPlugin.emit(o);
-            }
+            });
         } catch (Exception e) {
-            // ignore
+            previewBusy = false;
         }
     }
 
     @Override
     public void onDestroy() {
+        destroyed = true;
         running = false;
         try {
             if (provider != null) provider.unbindAll();
         } catch (Exception e) {
             // ignore
         }
-        if (ex != null) ex.shutdownNow();
-        try {
-            if (hl != null) hl.close();
-        } catch (Exception e) {
-            // ignore
+        if (ex != null) {
+            final HandLandmarker h = hl;
+            ex.execute(() -> {
+                try {
+                    if (h != null) h.close();
+                } catch (Exception e) {
+                    // ignore
+                }
+            });
+            ex.shutdown();
         }
+        if (px != null) px.shutdownNow();
         GestureAccessibilityService s = GestureAccessibilityService.inst;
         if (s != null) {
             s.hideCursor();
