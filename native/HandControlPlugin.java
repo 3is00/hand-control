@@ -95,6 +95,9 @@ public class HandControlPlugin extends Plugin {
         if (call.hasOption("speed")) {
             HandService.speed = call.getInt("speed", 2);
         }
+        if (call.hasOption("autostop")) {
+            HandService.autoStop = call.getInt("autostop", 0);
+        }
         if (call.hasOption("control")) {
             HandService.control = call.getBoolean("control", true);
         }
