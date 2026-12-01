@@ -5,98 +5,154 @@
 <meta name='viewport' content='width=device-width,initial-scale=1,viewport-fit=cover'>
 <title>تحكم بالإيد</title>
 <style>
+html{--a1:#7df5ff;--a2:#b6ffe6;--b1:#071a33;--b2:#050b1f;--o1:#22d3ee;--o2:#6366f1;--o3:#34d399;--ink:#f0fdff;--mute:#9fc3d6}
+html[data-t=sunset]{--a1:#ffb199;--a2:#ffe29a;--b1:#2a0f2e;--b2:#14081f;--o1:#fb7185;--o2:#f59e0b;--o3:#c026d3}
+html[data-t=aurora]{--a1:#c4b5fd;--a2:#a5f3fc;--b1:#12123a;--b2:#070718;--o1:#a78bfa;--o2:#22d3ee;--o3:#4ade80}
+html[data-t=mint]{--a1:#86efac;--a2:#d9f99d;--b1:#052e2b;--b2:#04140f;--o1:#34d399;--o2:#14b8a6;--o3:#38bdf8}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;min-height:100%;background:#071a33;color:#f0fdff;font-family:'Segoe UI',Tahoma,system-ui,sans-serif}
-body{display:flex;flex-direction:column;gap:12px;padding:calc(env(safe-area-inset-top,0px) + 8px) 12px calc(env(safe-area-inset-bottom,0px) + 28px);max-width:520px;margin:auto}
-header{display:flex;justify-content:space-between;align-items:center;gap:8px}
+html,body{margin:0;min-height:100%;background:var(--b2);color:var(--ink);font-family:'Segoe UI',Tahoma,system-ui,sans-serif}
+.bg{position:fixed;inset:0;z-index:0;background:linear-gradient(160deg,var(--b1),var(--b2) 65%,var(--b1))}
+.bg::before{content:'';position:absolute;inset:0;opacity:.45;background:radial-gradient(60% 38% at 90% 4%,var(--o1),transparent 72%),radial-gradient(55% 38% at 4% 55%,var(--o2),transparent 72%),radial-gradient(60% 38% at 96% 98%,var(--o3),transparent 72%)}
+main{position:relative;z-index:1;max-width:520px;margin:auto;padding:calc(env(safe-area-inset-top,0px) + 8px) 12px calc(env(safe-area-inset-bottom,0px) + 100px);display:grid;gap:12px}
+.glass{border-radius:24px;padding:14px;background:linear-gradient(145deg,rgba(255,255,255,.17),rgba(255,255,255,.05));border:1px solid rgba(255,255,255,.2);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 8px 20px rgba(0,0,0,.25)}
+header.glass{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 16px}
 h1{margin:0;font-size:20px}
-#g{padding:6px 12px;border-radius:99px;background:rgba(255,255,255,.14);font-size:14px;text-align:center}
-button{font:inherit;color:#06202b;border:0;border-radius:16px;padding:13px 12px;font-weight:800;background:linear-gradient(135deg,#7df5ff,#b6ffe6)}
-button.off{color:#f0fdff;background:rgba(255,255,255,.14)}
+.sub{font-size:12px;color:var(--mute);margin-top:2px}
+#g{padding:7px 14px;border-radius:99px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.25);font-size:14px;font-weight:700;text-align:center}
+button{font:inherit;color:#06202b;border:0;border-radius:18px;padding:13px 12px;font-weight:800;background:linear-gradient(135deg,var(--a1),var(--a2));box-shadow:inset 0 1px 0 rgba(255,255,255,.5)}
+button:active{transform:scale(.97)}
+button.off{color:var(--ink);background:rgba(255,255,255,.14);box-shadow:none}
+button.big{width:100%;padding:16px;font-size:17px}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-#pv{position:relative;width:100%;aspect-ratio:3/4;max-height:56vh;margin:0 auto;border-radius:20px;overflow:hidden;background:#000;border:1px solid rgba(255,255,255,.2)}
+.warn{display:none;gap:10px;align-items:center;font-size:14px;line-height:1.7;background:linear-gradient(135deg,rgba(251,146,60,.4),rgba(255,255,255,.06))}
+.warn.on{display:flex}
+.pg{display:none;gap:12px}.pg.on{display:grid}
+#pv{position:relative;width:100%;aspect-ratio:3/4;max-height:58vh;border-radius:24px;overflow:hidden;background:#000;border:2px solid rgba(255,255,255,.2);transition:border-color .2s,box-shadow .2s}
+#pv.hit{border-color:var(--a1);box-shadow:0 0 24px var(--a1)}
 #pv canvas{width:100%;height:100%;object-fit:contain;display:block}
-#ph{position:absolute;inset:0;display:grid;place-content:center;text-align:center;color:#9fc3d6;padding:20px;font-size:15px;line-height:1.8}
+#ph{position:absolute;inset:0;display:grid;place-content:center;text-align:center;color:var(--mute);padding:20px;font-size:15px;line-height:1.8}
 #badge{position:absolute;top:8px;right:8px;background:rgba(0,0,0,.6);padding:4px 10px;border-radius:99px;font-size:12px}
 #hint{position:absolute;bottom:8px;left:8px;right:8px;text-align:center;background:rgba(0,0,0,.6);padding:6px 10px;border-radius:12px;font-size:13px}
-.box{padding:14px;border-radius:20px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);display:grid;gap:10px;font-size:15px}
-.row{display:flex;justify-content:space-between;gap:10px;align-items:center}
+#bigE{position:absolute;top:6px;left:10px;font-size:48px;text-shadow:0 2px 10px rgba(0,0,0,.7)}
+#flash{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%) scale(.8);opacity:0;background:rgba(0,0,0,.7);padding:10px 18px;border-radius:18px;font-weight:800;font-size:18px;transition:opacity .2s,transform .2s;pointer-events:none;white-space:nowrap}
+#flash.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
 .fing{display:flex;gap:6px}
-.fing span{flex:1;text-align:center;padding:8px 2px;border-radius:14px;background:rgba(255,255,255,.07);font-size:20px;opacity:.45}
+.fing span{flex:1;text-align:center;padding:8px 2px;border-radius:14px;background:rgba(255,255,255,.07);font-size:20px;opacity:.4;transition:opacity .15s,background .15s}
 .fing span small{display:block;font-size:11px}
-.fing span.on{opacity:1;background:rgba(52,211,153,.28);outline:1px solid rgba(52,211,153,.55)}
-.hold{height:6px;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden}
+.fing span.on{opacity:1;background:rgba(52,211,153,.3);outline:1px solid rgba(52,211,153,.6)}
+.st{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.st div{padding:10px;border-radius:16px;background:rgba(255,255,255,.08);font-size:12px;color:var(--mute)}
+.st b{display:block;font-size:15px;color:var(--ink);margin-top:2px}
+.hold{height:6px;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden;margin-top:10px}
 .hold i{display:block;height:100%;width:0;background:#ffd86b}
-label{font-size:13px;color:#9fc3d6;display:grid;gap:4px}
-input[type=range]{width:100%}
-.help{font-size:13px;color:#cfe8f2;line-height:1.9}
-details{border-radius:20px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);padding:12px 14px}
-summary{font-weight:800;font-size:15px}
-.gl{display:grid;gap:8px;margin-top:12px}
-.gr{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:14px;background:rgba(255,255,255,.07)}
+h2{margin:0 0 10px;font-size:16px}
+label{font-size:13px;color:var(--mute);display:grid;gap:6px;margin-bottom:12px}
+label:last-child{margin-bottom:0}
+input[type=range]{width:100%;accent-color:var(--a1)}
+input[type=text],select{font:inherit;color:var(--ink);background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.25);border-radius:14px;padding:11px;width:100%}
+select option{background:#0d2a4d}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chips button{padding:9px 14px;font-size:13px}
+.gl{display:grid;gap:8px}
+.gr{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:16px;background:rgba(255,255,255,.07)}
 .gr .e{font-size:26px;width:36px;text-align:center}
 .gr .n{flex:1;font-size:13px;line-height:1.5}
-.gr select{flex:1.2;min-width:0;font:inherit;font-size:13px;color:#f0fdff;background:#0d2a4d;border:1px solid rgba(255,255,255,.25);border-radius:12px;padding:8px 6px}
-.un{font-size:13px;color:#9fc3d6;line-height:2;margin-top:10px}
-#msg{position:fixed;top:calc(env(safe-area-inset-top,0px) + 60px);left:50%;transform:translateX(-50%);z-index:50;background:rgba(14,34,60,.97);border:1px solid rgba(255,255,255,.3);border-radius:16px;padding:10px 16px;font-size:14px;max-width:92vw;text-align:center;display:none}
+.gr select{flex:1.2;min-width:0;font-size:13px;padding:8px 6px}
+.help{font-size:13px;color:#cfe8f2;line-height:1.9}
+.un{font-size:13px;color:var(--mute);line-height:2}
+.th{display:flex;gap:14px;justify-content:center;margin:4px 0 14px}
+.th button{width:44px;height:44px;border-radius:50%;padding:0;border:2px solid rgba(255,255,255,.3)}
+.th button.on{border-color:#fff;transform:scale(1.15)}
+.dock{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);z-index:20;max-width:496px;margin:auto;display:flex;padding:5px;border-radius:30px;background:rgba(14,34,60,.96);border:1px solid rgba(255,255,255,.22);box-shadow:0 8px 20px rgba(0,0,0,.4)}
+.dock button{flex:1;background:none;box-shadow:none;color:var(--mute);padding:8px 0;border-radius:24px;display:grid;justify-items:center;gap:2px;font-size:12px;font-weight:600}
+.dock button.on{background:rgba(255,255,255,.2);color:#fff}
+.dock i{font-style:normal;font-size:20px}
+#msg{position:fixed;top:calc(env(safe-area-inset-top,0px) + 64px);left:50%;transform:translateX(-50%);z-index:50;background:rgba(14,34,60,.97);border:1px solid rgba(255,255,255,.3);border-radius:16px;padding:10px 16px;font-size:14px;max-width:92vw;text-align:center;display:none}
 </style>
 </head>
 <body>
-<header><h1>✋ تحكم بالإيد</h1><div id='g'>—</div></header>
+<div class='bg'></div>
+<main>
+  <header class='glass'><div><h1>✋ تحكم بالإيد</h1><div class='sub' id='sub'>متوقف</div></div><div id='g'>—</div></header>
+  <div class='glass warn' id='warn'><span>⚠️</span><span>خدمة إمكانية الوصول مقفولة، فالحركات مش هتتنفذ (معاينة بس). اضغط هنا عشان تفعّلها.</span></div>
 
-<div id='pv'>
-  <canvas id='c' width='480' height='640'></canvas>
-  <div id='ph'>اضغط «ابدأ» عشان تشوف نفسك هنا مع خطوط الإيد والنقاط</div>
-  <div id='badge'>—</div>
-  <div id='hint'>—</div>
-</div>
+  <section class='pg on' id='pg0'>
+    <div id='pv'>
+      <canvas id='c' width='480' height='640'></canvas>
+      <div id='ph'>اضغط «ابدأ» عشان تشوف نفسك هنا مع خطوط الإيد والنقاط</div>
+      <div id='badge'>—</div>
+      <div id='bigE'></div>
+      <div id='flash'></div>
+      <div id='hint'>—</div>
+    </div>
+    <div class='glass'>
+      <div class='fing' id='fing'>
+        <span>👍<small>إبهام</small></span><span>☝<small>سبابة</small></span><span>🖕<small>وسطى</small></span><span>💍<small>بنصر</small></span><span>🤙<small>خنصر</small></span>
+      </div>
+      <div class='st'>
+        <div>عدد الصوابع<b id='nF'>0</b></div>
+        <div>الأداء<b id='nS'>—</b></div>
+        <div>هتعمل<b id='nW'>—</b></div>
+        <div>آخر تنفيذ<b id='nA'>—</b></div>
+      </div>
+      <div class='hold'><i id='hd'></i></div>
+    </div>
+    <button class='big' id='aS'>ابدأ</button>
+    <div class='grid2'>
+      <button id='bC'>تنفيذ الحركات: شغّال</button>
+      <button id='bP'>الشاشة الصغيرة: ظاهرة</button>
+    </div>
+  </section>
 
-<div class='box'>
-  <div class='fing' id='fing'>
-    <span>👍<small>إبهام</small></span><span>☝<small>سبابة</small></span><span>🖕<small>وسطى</small></span><span>💍<small>بنصر</small></span><span>🤙<small>خنصر</small></span>
-  </div>
-  <div class='row'><span>عدد الصوابع</span><b id='nF'>0</b></div>
-  <div class='row'><span>الحركة</span><b id='nG'>—</b></div>
-  <div class='row'><span>هتعمل</span><b id='nW'>—</b></div>
-  <div class='row'><span>آخر تنفيذ</span><b id='nA'>—</b></div>
-  <div class='row'><span>الأداء</span><b id='nS'>—</b></div>
-  <div class='hold'><i id='hd'></i></div>
-</div>
+  <section class='pg' id='pg1'>
+    <div class='glass'>
+      <h2>إعدادات جاهزة</h2>
+      <div class='chips' id='pre'></div>
+    </div>
+    <input type='text' id='q' placeholder='ابحث عن حركة أو إيموجي...'>
+    <div class='gl' id='gl'></div>
+    <div class='glass un'>
+      <b>إيموجي مش بتتقرأ (كلها بتشبه غيرها أو محتاجة إيدين):</b><br>
+      🤞 اتتلخبط مع ✌ · 🤌 و 🫰 حركات دقيقة أوي · 🫵 و 👆 نفس ☝ · 🤚 نفس ✋ · 👊 و 🤛 و 🤜 نفس ✊ · 🫱 🫲 🫳 🫴 نفس ✋ · 👏 🙌 🙏 🤝 🫶 🤲 👐 محتاجة إيدين · ✍ 💅 🤳 🦾 مش إيماءات
+    </div>
+  </section>
 
-<div class='box'>
-  <div class='row'><span>خدمة إمكانية الوصول</span><b id='sA'>—</b></div>
-  <div class='row'><span>التحكم</span><b id='sR'>—</b></div>
-</div>
+  <section class='pg' id='pg2'>
+    <div class='glass'>
+      <h2>المظهر</h2>
+      <div class='th' id='th'>
+        <button data-t='ocean' style='background:linear-gradient(135deg,#22d3ee,#6366f1)'></button>
+        <button data-t='sunset' style='background:linear-gradient(135deg,#fb7185,#f59e0b)'></button>
+        <button data-t='aurora' style='background:linear-gradient(135deg,#a78bfa,#4ade80)'></button>
+        <button data-t='mint' style='background:linear-gradient(135deg,#34d399,#a3e635)'></button>
+      </div>
+      <div class='grid2'>
+        <button id='bN' class='off'>أرقام النقاط</button>
+        <button id='bR' class='off'>الحركات الافتراضية</button>
+      </div>
+    </div>
+    <div class='glass'>
+      <h2>الأداء والاستجابة</h2>
+      <label>سرعة الاستجابة: <b id='rsT'>متوازن</b> (سريع = أسرع بس أقل ثباتًا)<input id='rs' type='range' min='1' max='3' value='2'></label>
+      <label>حساسية السحب (أعلى = أسهل)<input id='sw' type='range' min='5' max='25' value='10'></label>
+      <label>سرعة المؤشر (أعلى = حركة أصغر لإيدك)<input id='pt' type='range' min='5' max='25' value='10'></label>
+      <label>إيقاف تلقائي لو مفيش إيد قدام الكاميرا (لتوفير البطارية)
+        <select id='as'><option value='0'>مفيش</option><option value='5'>بعد 5 دقايق</option><option value='15'>بعد 15 دقيقة</option><option value='30'>بعد 30 دقيقة</option></select>
+      </label>
+    </div>
+    <div class='glass help'>
+      <div>الشاشة الصغيرة بتظهر فوق أي تطبيق (بتحتاج إمكانية الوصول). اسحبها بإصبعك، وضغطتين عليها تخفيها.</div>
+      <div>للدقة: إضاءة كويسة، إيدك على بعد 30-60 سم، والكف قدام الكاميرا مش مدار للجنب.</div>
+      <div>لو مفيش إيد لمدة 3 ثواني التطبيق بيدخل وضع توفير وبيحلّل كل إطار تالت، ولما إيدك تظهر بيرجع للسرعة العادية.</div>
+    </div>
+  </section>
+</main>
 
-<div class='grid2'>
-  <button id='aA'>فعّل إمكانية الوصول</button>
-  <button id='aS'>ابدأ</button>
-  <button id='bC'>تنفيذ الحركات: شغّال</button>
-  <button id='bP'>الشاشة الصغيرة: ظاهرة</button>
-  <button id='bN' class='off'>أرقام النقاط</button>
-  <button id='bR' class='off'>الحركات الافتراضية</button>
-</div>
-
-<div class='box help'>
-  <div>الشاشة الصغيرة بتظهر فوق أي تطبيق (بتحتاج إمكانية الوصول). اسحبها بإصبعك لأي مكان، وضغطتين عليها تخفيها (ورجّعها من الزرار هنا).</div>
-  <div>للدقة: إضاءة كويسة، إيدك على بعد حوالي 30-60 سم، والكف قدام الكاميرا مش مدار للجنب. لو التخلفيف بيتلخبط، راقب حالة كل صبع فوق.</div>
-</div>
-
-<div class='box'>
-  <label>سرعة الاستجابة: <b id='rsT'>متوازن</b> (سريع = أسرع بس أقل ثباتًا)<input id='rs' type='range' min='1' max='3' value='2'></label>
-  <label>حساسية السحب (أعلى = أسهل)<input id='sw' type='range' min='5' max='25' value='10'></label>
-  <label>سرعة المؤشر (أعلى = حركة أصغر لإيدك)<input id='pt' type='range' min='5' max='25' value='10'></label>
-</div>
-
-<details open>
-  <summary>🎮 تخصيص الحركات (اختار لكل إيموجي هيعمل إيه)</summary>
-  <div class='gl' id='gl'></div>
-  <div class='un'>
-    <b>إيموجي مش بتتقرأ (عشان كلها بتشبه غيرها أو محتاجة إيدين):</b><br>
-    🤞 اتتلخبط مع ✌ · 🤌 و 🫰 حركات دقيقة أوي · 🫵 نفس ☝ · 👆 نفس ☝ · 🤚 نفس ✋ · 👊 نفس ✊ · 🤛 و 🤜 نفس ✊ · 🫱 🫲 🫳 🫴 نفس ✋ · 👏 🙌 🙏 🤝 🫶 🤲 👐 محتاجة إيدين · ✍ 💅 🤳 🦾 مش إيماءات
-  </div>
-</details>
-
+<nav class='dock'>
+  <button class='on' data-i='0'><i>📷</i>المعاينة</button>
+  <button data-i='1'><i>🎮</i>الحركات</button>
+  <button data-i='2'><i>⚙️</i>إعدادات</button>
+</nav>
 <div id='msg'></div>
 
 <script>
@@ -151,28 +207,39 @@ const ACT=[
 ];
 const DEF={move_up:'swipe_up',move_down:'swipe_down',move_left:'swipe_left',move_right:'swipe_right',point_up:'pointer',point_down:'pointer',point_left:'pointer',point_right:'pointer',pinch:'click',fist:'tap_center',victory:'back',three:'home',rock:'recents',call:'lock',thumb_up:'volume_up',thumb_down:'volume_down',ok:'play_pause',vulcan:'notifications'};
 GEST.forEach(g=>{if(!(g[0] in DEF))DEF[g[0]]='none'});
+const PRE={
+  def:{},
+  tiktok:{move_up:'swipe_up',move_down:'swipe_down',thumb_up:'double_tap_center',fist:'tap_center',thumb_down:'none',ok:'play_pause'},
+  media:{thumb_up:'volume_up',thumb_down:'volume_down',ok:'play_pause',fist:'play_pause',move_left:'swipe_left',move_right:'swipe_right',move_up:'none',move_down:'none'},
+  read:{move_up:'swipe_up',move_down:'swipe_down',move_left:'swipe_left',move_right:'swipe_right',fist:'none',thumb_up:'none',thumb_down:'none',ok:'none'}
+};
+const PREN={def:'الافتراضي',tiktok:'🎵 تيك توك',media:'🎧 ميديا',read:'📖 قراءة'};
 const RS=['سريع','متوازن','ثابت'];
-
-const CON=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+const EM={};GEST.forEach(g=>{EM[g[0]]=g[1]});
+const FC=['#ffb454','#7df5ff','#6ee7a0','#ffe066','#ff8fcb'];
+const FP=[[1,2,3,4],[5,6,7,8],[9,10,11,12],[13,14,15,16],[17,18,19,20]];
+const PALM=[[0,1],[0,5],[5,9],[9,13],[13,17],[0,17]];
 const TIPS=[4,8,12,16,20];
 const NM={none:'مفيش إيد',other:'🖐 حركة تانية'};
 GEST.forEach(g=>{NM[g[0]]=g[1]+' '+g[2].split(' (')[0]});
-const AN={};
-ACT.forEach(a=>{AN[a[0]]=a[1]});
+const AN={};ACT.forEach(a=>{AN[a[0]]=a[1]});
 
 const load=(k,def)=>{try{const v=JSON.parse(localStorage.getItem(k));return v===null||v===undefined?def:v}catch(e){return def}};
 const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 
 let MAP=Object.assign({},DEF,load('hc_map',{}));
-const CFG=Object.assign({sw:10,pt:10,rs:2,ctl:true,pip:true},load('hc_cfg',{}));
-let ctl=CFG.ctl,pipOn=CFG.pip,showNums=false,last=null;
-$('sw').value=CFG.sw;$('pt').value=CFG.pt;$('rs').value=CFG.rs;
+const CFG=Object.assign({sw:10,pt:10,rs:2,as:0,ctl:true,pip:true,t:'ocean'},load('hc_cfg',{}));
+let ctl=CFG.ctl,pipOn=CFG.pip,showNums=false,last=null,lastSeq=null,fT=0,accOn=true;
+$('sw').value=CFG.sw;$('pt').value=CFG.pt;$('rs').value=CFG.rs;$('as').value=CFG.as;
 $('rsT').textContent=RS[CFG.rs-1]||RS[1];
 
 const cv=$('c'),g2=cv.getContext('2d'),im=new Image();
 
 function msg(t){const m=$('msg');m.textContent=t;m.style.display='block';clearTimeout(msg.t);msg.t=setTimeout(()=>{m.style.display='none'},2800)}
-
+function theme(){
+  document.documentElement.dataset.t=CFG.t;
+  document.querySelectorAll('#th button').forEach(b=>b.classList.toggle('on',b.dataset.t===CFG.t));
+}
 function labels(){
   const L={none:NM.none,other:NM.other};
   GEST.forEach(g=>{L[g[0]]=NM[g[0]]});
@@ -183,12 +250,22 @@ function pushCfg(){
   if(!HC)return;
   HC.setMap({map:MAP}).catch(()=>{});
   HC.setLabels({labels:labels()}).catch(()=>{});
-  HC.setConfig({swipe:+$('sw').value/10,pointer:+$('pt').value/10,speed:+$('rs').value,control:ctl,preview:!document.hidden,pip:pipOn}).catch(()=>{});
+  HC.setConfig({swipe:+$('sw').value/10,pointer:+$('pt').value/10,speed:+$('rs').value,autostop:+$('as').value,control:ctl,preview:!document.hidden,pip:pipOn}).catch(()=>{});
 }
-function saveCfg(){store('hc_cfg',{sw:+$('sw').value,pt:+$('pt').value,rs:+$('rs').value,ctl:ctl,pip:pipOn})}
+function saveCfg(){store('hc_cfg',{sw:+$('sw').value,pt:+$('pt').value,rs:+$('rs').value,as:+$('as').value,ctl:ctl,pip:pipOn,t:CFG.t})}
 
+/* tabs */
+function tab(i){
+  document.querySelectorAll('.pg').forEach((p,k)=>p.classList.toggle('on',k===i));
+  document.querySelectorAll('.dock button').forEach((b,k)=>b.classList.toggle('on',k===i));
+  window.scrollTo(0,0);
+}
+document.querySelectorAll('.dock button').forEach(b=>{b.onclick=()=>tab(+b.dataset.i)});
+
+/* gestures list */
 function renderList(){
-  $('gl').innerHTML=GEST.map(g=>{
+  const q=$('q').value.trim();
+  $('gl').innerHTML=GEST.filter(g=>!q||g[1].includes(q)||g[2].includes(q)).map(g=>{
     const opts=ACT.map(a=>`<option value='${a[0]}' ${MAP[g[0]]===a[0]?'selected':''}>${a[1]}</option>`).join('');
     return `<div class='gr'><span class='e'>${g[1]}</span><span class='n'>${g[2]}</span><select data-k='${g[0]}'>${opts}</select></div>`;
   }).join('');
@@ -196,32 +273,43 @@ function renderList(){
     s.onchange=()=>{MAP[s.dataset.k]=s.value;store('hc_map',MAP);pushCfg();msg('اتحفظ')};
   });
 }
+$('q').oninput=renderList;
+$('pre').innerHTML=Object.keys(PRE).map(k=>`<button class='off' data-p='${k}'>${PREN[k]}</button>`).join('');
+document.querySelectorAll('#pre button').forEach(b=>{
+  b.onclick=()=>{MAP=Object.assign({},DEF,PRE[b.dataset.p]||{});store('hc_map',MAP);renderList();pushCfg();msg('طبّقت: '+PREN[b.dataset.p])};
+});
 renderList();
 
+/* preview drawing */
 function drawOver(d){
   if(!d||!d.lm||!d.lm.length)return;
   const W=cv.width,H=cv.height,L=d.lm;
-  g2.lineWidth=4;g2.strokeStyle='#34d399';g2.beginPath();
-  CON.forEach(([a,b])=>{g2.moveTo(L[a][0]*W,L[a][1]*H);g2.lineTo(L[b][0]*W,L[b][1]*H)});
+  g2.lineCap='round';g2.lineJoin='round';
+  g2.strokeStyle='rgba(255,255,255,.55)';g2.lineWidth=3;g2.beginPath();
+  PALM.forEach(([a,b])=>{g2.moveTo(L[a][0]*W,L[a][1]*H);g2.lineTo(L[b][0]*W,L[b][1]*H)});
   g2.stroke();
+  FP.forEach((pts,k)=>{
+    const on=d.f&&d.f[k];
+    g2.strokeStyle=on?FC[k]:'rgba(255,255,255,.3)';g2.lineWidth=on?7:3;
+    g2.beginPath();
+    pts.forEach((p,i)=>{if(i===0)g2.moveTo(L[p][0]*W,L[p][1]*H);else g2.lineTo(L[p][0]*W,L[p][1]*H)});
+    g2.stroke();
+  });
   let x0=1,y0=1,x1=0,y1=0;
   L.forEach(p=>{x0=Math.min(x0,p[0]);y0=Math.min(y0,p[1]);x1=Math.max(x1,p[0]);y1=Math.max(y1,p[1])});
-  g2.strokeStyle='#7df5ff';g2.lineWidth=2;
+  g2.strokeStyle='rgba(125,245,255,.7)';g2.lineWidth=2;
   g2.strokeRect(x0*W-12,y0*H-12,(x1-x0)*W+24,(y1-y0)*H+24);
-  g2.fillStyle='#7df5ff';g2.font='bold 22px sans-serif';g2.textAlign='left';
-  g2.fillText((NM[d.g]||'')+'  |  '+d.n,x0*W-12,Math.max(26,y0*H-18));
   L.forEach((p,i)=>{
-    const tip=TIPS.includes(i);
-    g2.fillStyle=tip?'#7df5ff':'#ffffff';
-    g2.beginPath();g2.arc(p[0]*W,p[1]*H,tip?8:5,0,6.3);g2.fill();
-    if(showNums){g2.fillStyle='#ffd86b';g2.font='16px sans-serif';g2.fillText(String(i),p[0]*W+9,p[1]*H-9)}
+    const k=TIPS.indexOf(i);
+    g2.fillStyle=k>=0?FC[k]:'#ffffff';
+    g2.beginPath();g2.arc(p[0]*W,p[1]*H,k>=0?8:5,0,6.3);g2.fill();
+    if(showNums){g2.fillStyle='#ffd86b';g2.font='16px sans-serif';g2.textAlign='left';g2.fillText(String(i),p[0]*W+9,p[1]*H-9)}
   });
   if(MAP[d.g]==='pointer'||MAP[d.g]==='click'){
     g2.strokeStyle=MAP[d.g]==='click'?'#ff7a7a':'#7df5ff';g2.lineWidth=5;
     g2.beginPath();g2.arc(L[8][0]*W,L[8][1]*H,24,0,6.3);g2.stroke();
   }
 }
-
 im.onload=()=>{
   const W=im.width*2,H=im.height*2;
   if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}
@@ -229,10 +317,15 @@ im.onload=()=>{
   drawOver(last);
 };
 
+function flash(t){
+  const f=$('flash');f.textContent=t;f.classList.add('on');$('pv').classList.add('hit');
+  clearTimeout(fT);fT=setTimeout(()=>{f.classList.remove('on');$('pv').classList.remove('hit')},900);
+}
+
 function info(d){
   $('g').textContent=NM[d.g]||'—';
+  $('bigE').textContent=d.g==='none'?'':(EM[d.g]||'🖐');
   $('nF').textContent=d.n;
-  $('nG').textContent=NM[d.g]||'—';
   const w=MAP[d.g];
   $('nW').textContent=(w&&w!=='none')?(AN[w]||w):'—';
   document.querySelectorAll('#fing span').forEach((s,i)=>s.classList.toggle('on',!!(d.f&&d.f[i])));
@@ -241,13 +334,17 @@ function info(d){
   $('hd').style.width=Math.round((d.hold||0)*100)+'%';
   $('ph').style.display='none';
   $('badge').textContent=d.ctl?'التنفيذ شغّال':'معاينة بس';
+  $('sub').textContent='شغّال · '+d.fps+' إطار/ث'+(d.idle?' · وضع توفير':'');
+  if(d.seq!==lastSeq){
+    if(lastSeq!==null&&d.act)flash(AN[d.act]||d.act);
+    lastSeq=d.seq;
+  }
   let h='المسافة تمام ✅';
   if(d.g==='none')h='حط إيدك قدام الكاميرا';
   else if(d.size<0.08)h='قرّب إيدك شوية';
   else if(d.size>0.38)h='بعّد إيدك شوية';
   $('hint').textContent=h;
 }
-
 if(HC&&HC.addListener){
   HC.addListener('frame',d=>{last=d;info(d);im.src='data:image/jpeg;base64,'+d.img});
 }
@@ -258,26 +355,26 @@ function paintBtns(){
   $('bP').textContent='الشاشة الصغيرة: '+(pipOn?'ظاهرة':'مخفية');
   $('bP').classList.toggle('off',!pipOn);
 }
-paintBtns();
 
 async function refresh(){
-  if(!HC){$('sA').textContent='—';$('sR').textContent='بيشتغل جوه الـ APK بس';return}
+  if(!HC){$('sub').textContent='بيشتغل جوه الـ APK بس';return}
   try{
     const s=await HC.status();
+    accOn=!!s.accessibility;
+    $('warn').classList.toggle('on',!accOn);
     if(typeof s.pip==='boolean'&&s.pip!==pipOn){pipOn=s.pip;saveCfg();paintBtns()}
-    $('sA').textContent=s.accessibility?'✅ شغّالة':'❌ مقفولة (معاينة بس)';
-    $('sR').textContent=s.running?'✅ شغّال':'متوقف';
     $('aS').textContent=s.running?'إيقاف':'ابدأ';
     $('aS').classList.toggle('off',s.running);
     if(!s.running){
-      $('ph').style.display='grid';$('badge').textContent='—';$('g').textContent='—';$('hint').textContent='—';
-      g2.clearRect(0,0,cv.width,cv.height);
+      $('sub').textContent='متوقف';
+      $('ph').style.display='grid';$('badge').textContent='—';$('g').textContent='—';$('hint').textContent='—';$('bigE').textContent='';
+      g2.clearRect(0,0,cv.width,cv.height);lastSeq=null;
     }
   }catch(e){}
 }
 
-$('aA').onclick=async()=>{
-  if(!HC){msg('بيشتغل جوه الـ APK بس');return}
+$('warn').onclick=async()=>{
+  if(!HC)return;
   try{await HC.openAccessibility();msg('دوّر على Hand Control في الخدمات المثبّتة وفعّلها')}catch(e){}
 };
 
@@ -305,7 +402,11 @@ $('bR').onclick=()=>{MAP=Object.assign({},DEF);store('hc_map',MAP);renderList();
 $('rs').oninput=()=>{$('rsT').textContent=RS[+$('rs').value-1];saveCfg();pushCfg()};
 $('sw').oninput=()=>{saveCfg();pushCfg()};
 $('pt').oninput=()=>{saveCfg();pushCfg()};
+$('as').onchange=()=>{saveCfg();pushCfg()};
+document.querySelectorAll('#th button').forEach(b=>{b.onclick=()=>{CFG.t=b.dataset.t;saveCfg();theme()}});
 document.addEventListener('visibilitychange',()=>{pushCfg();if(!document.hidden)refresh()});
+
+theme();paintBtns();
 setInterval(refresh,2500);
 pushCfg();
 refresh();

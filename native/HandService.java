@@ -11,6 +11,7 @@ import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.media.AudioManager;
 import android.os.Build;
+import android.os.Process;
 import android.os.SystemClock;
 import android.util.Base64;
 import android.util.DisplayMetrics;
@@ -48,6 +49,7 @@ public class HandService extends LifecycleService {
     public static volatile boolean control = true;
     public static volatile boolean preview = true;
     public static volatile int speed = 2;
+    public static volatile int autoStop = 0;
     public static volatile HashMap<String, String> map = defaultMap();
     public static volatile HashMap<String, String> labels = new HashMap<>();
 
@@ -55,7 +57,8 @@ public class HandService extends LifecycleService {
     private static final int[] WN = {3, 5, 6};
     private static final int[] NEED = {2, 3, 4};
     private static final float[] MULT = {0.6f, 1.0f, 1.4f};
-    private static final float[] SWIN = {250f, 300f, 400f};
+    private static final float[] SWIN = {200f, 300f, 400f};
+    private static final float[] THF = {0.075f, 0.10f, 0.125f};
     private static final float[] LAL = {0.8f, 0.65f, 0.5f};
 
     private static final int[][] CON = {
@@ -78,6 +81,11 @@ public class HandService extends LifecycleService {
     private long lastTs = 0;
     private long procMs = 0;
 
+    // idle mode: when no hand is visible, detect on every 3rd frame only
+    private long noHandSince = 0;
+    private boolean idle = false;
+    private int frameN = 0;
+
     // smoothed landmarks (x, y, z per point) and frame size
     private final float[] sm = new float[63];
     private boolean smInit = false;
@@ -97,6 +105,7 @@ public class HandService extends LifecycleService {
     private long lastAct = 0;
     private long lastSent = 0;
     private long actAt = 0;
+    private int actSeq = 0;
     private long lastPointT = 0;
     private long t0 = 0;
     private long fpsT = 0;
@@ -183,7 +192,13 @@ public class HandService extends LifecycleService {
         destroyed = false;
         running = true;
         t0 = SystemClock.uptimeMillis();
-        ex = Executors.newSingleThreadExecutor();
+        noHandSince = 0;
+        idle = false;
+        // detection thread runs at high priority for lower latency
+        ex = Executors.newSingleThreadExecutor(r -> new Thread(() -> {
+            Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_DISPLAY);
+            r.run();
+        }, "hand-detect"));
         px = Executors.newSingleThreadExecutor();
         // load the model off the main thread so the app stays responsive
         ex.execute(() -> {
@@ -235,10 +250,21 @@ public class HandService extends LifecycleService {
         }, ContextCompat.getMainExecutor(this));
     }
 
+    private long previewGap() {
+        return Math.max(90L, procMs * 2L);
+    }
+
     private void analyze(ImageProxy ip) {
         long st = SystemClock.uptimeMillis();
         try {
             if (hl == null || destroyed) return;
+            frameN++;
+            boolean runDetect = !idle || frameN % 3 == 0;
+            GestureAccessibilityService svc = GestureAccessibilityService.inst;
+            boolean pipOn = svc != null && GestureAccessibilityService.pipWanted;
+            boolean wantPreview = (preview || pipOn) && !previewBusy && px != null && st - lastSent >= previewGap();
+            if (!runDetect && !wantPreview) return;
+
             int iw = ip.getWidth();
             int ih = ip.getHeight();
             int rot = ip.getImageInfo().getRotationDegrees();
@@ -263,17 +289,38 @@ public class HandService extends LifecycleService {
             rcanvas.drawBitmap(buf, mtx, null);
 
             long ts = SystemClock.uptimeMillis();
-            if (ts <= lastTs) ts = lastTs + 1;
-            lastTs = ts;
-            HandLandmarkerResult r = hl.detectForVideo(new BitmapImageBuilder(rbuf).build(), ts);
-            List<NormalizedLandmark> l = r.landmarks().isEmpty() ? null : r.landmarks().get(0);
-            if (l == null) {
-                reset(ts);
-            } else {
-                handle(l, ts, ow, oh);
+            List<NormalizedLandmark> l = null;
+            if (runDetect) {
+                if (ts <= lastTs) ts = lastTs + 1;
+                lastTs = ts;
+                HandLandmarkerResult r = hl.detectForVideo(new BitmapImageBuilder(rbuf).build(), ts);
+                l = r.landmarks().isEmpty() ? null : r.landmarks().get(0);
+                if (l == null) {
+                    reset(ts);
+                    if (noHandSince == 0) noHandSince = ts;
+                    if (!idle && ts - noHandSince > 3000) idle = true;
+                } else {
+                    noHandSince = 0;
+                    idle = false;
+                    handle(l, ts, ow, oh);
+                }
+                procMs = SystemClock.uptimeMillis() - st;
+                fpsN++;
+                if (ts - fpsT >= 1000) {
+                    fps = fpsN;
+                    fpsN = 0;
+                    fpsT = ts;
+                }
+                int am = autoStop;
+                if (am > 0 && l == null && noHandSince > 0 && ts - noHandSince > am * 60000L) {
+                    stopSelf();
+                    return;
+                }
             }
-            procMs = SystemClock.uptimeMillis() - st;
-            emitFrame(rbuf, l, ts);
+            if (wantPreview) {
+                lastSent = ts;
+                emitFrame(rbuf, l, ts);
+            }
         } catch (Exception e) {
             // skip a bad frame
         } finally {
@@ -490,7 +537,7 @@ public class HandService extends LifecycleService {
                     float[] f1 = hist.get(hist.size() - 1);
                     float dx = f1[1] - f0[1];
                     float dy = f1[2] - f0[2];
-                    float th = 0.10f / sens;
+                    float th = THF[sp()] / sens;
                     if (Math.abs(dy) >= Math.abs(dx) && Math.abs(dy) > th) {
                         key = dy < 0 ? "move_up" : "move_down";
                     } else if (Math.abs(dx) > th) {
@@ -570,6 +617,7 @@ public class HandService extends LifecycleService {
         lastAct = now;
         actText = a;
         actAt = now;
+        actSeq++;
         if (!control) return;
         GestureAccessibilityService s = GestureAccessibilityService.inst;
         DisplayMetrics dm = getResources().getDisplayMetrics();
@@ -693,17 +741,10 @@ public class HandService extends LifecycleService {
     }
 
     private void emitFrame(Bitmap rb, List<NormalizedLandmark> l, long now) {
-        fpsN++;
-        if (now - fpsT >= 1000) {
-            fps = fpsN;
-            fpsN = 0;
-            fpsT = now;
-        }
         final GestureAccessibilityService s = GestureAccessibilityService.inst;
         final boolean pipOn = s != null && GestureAccessibilityService.pipWanted;
         final boolean prev = preview;
-        if (!(prev || pipOn) || now - lastSent < 90 || previewBusy || px == null) return;
-        lastSent = now;
+        if (!(prev || pipOn) || previewBusy || px == null) return;
 
         final int w = 240;
         final int h = Math.max(1, rb.getHeight() * w / rb.getWidth());
@@ -712,11 +753,13 @@ public class HandService extends LifecycleService {
         final String a = actOf(g);
         final boolean[] f = fs.clone();
         final String act = now - actAt < 1500 ? actText : "";
+        final int seq = actSeq;
         final double size = l == null ? 0.0 : lastPalm / Math.max(1, rb.getHeight());
         final double hold = holdRatio;
         final int fp = fps;
         final long pm = procMs;
         final boolean ctl = control && s != null;
+        final boolean idl = idle;
         final List<NormalizedLandmark> lm = l;
         previewBusy = true;
         try {
@@ -759,8 +802,10 @@ public class HandService extends LifecycleService {
                         o.put("ms", pm);
                         o.put("size", size);
                         o.put("act", act);
+                        o.put("seq", seq);
                         o.put("hold", hold);
                         o.put("ctl", ctl);
+                        o.put("idle", idl);
                         HandControlPlugin.emit(o);
                     }
                 } catch (Exception e) {
